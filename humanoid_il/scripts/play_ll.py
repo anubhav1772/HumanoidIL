@@ -122,7 +122,9 @@ def play():
 
     env_cfg.noise.add_noise = False
     env_cfg.domain_rand.events.push_robot = None
-    env_cfg.domain_rand.events.reset_robot_joints = None
+    # env_cfg.domain_rand.events.reset_robot_joints = None
+    env_cfg.domain_rand.events.reset_robot_joints.params["position_range"] = (1.0, 1.0)
+    env_cfg.domain_rand.events.reset_robot_joints.params["velocity_range"] = (0.0, 0.0)
     env_cfg.scene.max_episode_length_s = 40.0
     env_cfg.scene.num_envs = 10
     env_cfg.scene.env_spacing = 10
