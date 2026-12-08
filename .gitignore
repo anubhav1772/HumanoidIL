@@ -1,5 +1,5 @@
-# Generated datasets
-datasets/
+# Generated demonstration datasets
+/datasets/
 
 # Training artifacts
 logs/
