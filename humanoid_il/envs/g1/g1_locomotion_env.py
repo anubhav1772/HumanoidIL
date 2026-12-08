@@ -1,19 +1,7 @@
-import isaaclab.sim as sim_utils
-import isaacsim.core.utils.torch as torch_utils  # type: ignore
-import numpy as np
 import torch
-from isaaclab.assets.articulation import Articulation
-from isaaclab.envs.mdp.commands import UniformVelocityCommand, UniformVelocityCommandCfg
-from isaaclab.managers import EventManager, RewardManager, CurriculumManager
-from isaaclab.managers.scene_entity_cfg import SceneEntityCfg
-from isaaclab.scene import InteractiveScene
-from isaaclab.sensors import ContactSensor, RayCaster
-from isaaclab.sim import PhysxCfg, SimulationContext
-from isaaclab.utils.buffers import CircularBuffer, DelayBuffer
-from rsl_rl.env import VecEnv
+from isaaclab.utils.buffers import CircularBuffer
 
 from humanoid_il.envs.base.base_env import BaseEnv
-from humanoid_il.utils.env_utils.scene import SceneCfg
 
 class G1LocomotionEnv(BaseEnv):
     def __init__(self, cfg, headless):
@@ -63,7 +51,8 @@ class G1LocomotionEnv(BaseEnv):
         wb_command = self.wb_command_generator.command
         joint_pos = robot.data.joint_pos - robot.data.default_joint_pos
         joint_vel = robot.data.joint_vel - robot.data.default_joint_vel
-        action = self.action_buffer._circular_buffer.buffer[:, -1, :]
+        #action = self.action_buffer._circular_buffer.buffer[:, -1, :]
+        action = self.action_buffer.latest
         current_actor_obs = torch.cat(
             [
                 ang_vel * self.obs_scales.ang_vel,
@@ -97,7 +86,7 @@ class G1LocomotionEnv(BaseEnv):
         self.error_roll = torch.zeros(self.num_envs).to(self.device)
 
     def step(self, actions: torch.Tensor):
-
+        
         delayed_actions = self.action_buffer.compute(actions)
 
         cliped_actions = torch.clip(delayed_actions, -self.clip_actions, self.clip_actions).to(self.device)

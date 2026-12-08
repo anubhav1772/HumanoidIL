@@ -14,12 +14,14 @@ from typing import TYPE_CHECKING
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
-from isaaclab.sensors import ContactSensorCfg, patterns
-from isaaclab.terrains.terrain_importer_cfg import TerrainImporterCfg
+#from isaaclab.sensors import ContactSensorCfg, patterns
+#from isaaclab.terrains.terrain_importer_cfg import TerrainImporterCfg
+from isaaclab.terrains import TerrainImporterCfg
+from isaaclab.sensors import ContactSensorCfg, RayCasterCfg, patterns
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
 
-from humanoid_il.terrains.ray_caster_cfg import RayCasterCfg
+#from humanoid_il.terrains.ray_caster_cfg import RayCasterCfg
 
 if TYPE_CHECKING:
     from humanoid_il.envs.base.base_env_config import BaseSceneCfg
@@ -76,7 +78,8 @@ class SceneCfg(InteractiveSceneCfg):
             self.height_scanner = RayCasterCfg(
                 prim_path="{ENV_REGEX_NS}/Robot/" + config.height_scanner.prim_body_name,
                 offset=RayCasterCfg.OffsetCfg(pos=(0.0, 0.0, 20.0)),
-                attach_yaw_only=True,
+                #attach_yaw_only=True,
+                ray_alignment="yaw",
                 pattern_cfg=patterns.GridPatternCfg(
                     resolution=config.height_scanner.resolution, size=config.height_scanner.size
                 ),

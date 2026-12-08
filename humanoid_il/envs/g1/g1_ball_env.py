@@ -1,30 +1,24 @@
-import isaaclab.sim as sim_utils
-import isaacsim.core.utils.torch as torch_utils  # type: ignore
+from typing import TYPE_CHECKING
+
+import cv2
 import numpy as np
 import torch
-from isaaclab.assets.articulation import Articulation
+
+import isaaclab.sim as sim_utils
+from isaaclab.assets import Articulation, ArticulationCfg, AssetBaseCfg, RigidObject, RigidObjectCfg
 from isaaclab.envs.mdp.commands import UniformVelocityCommand, UniformVelocityCommandCfg
 from isaaclab.managers import EventManager, RewardManager, CurriculumManager
-from isaaclab.assets import ArticulationCfg, AssetBaseCfg
-from isaaclab.managers.scene_entity_cfg import SceneEntityCfg
-from isaaclab.scene import InteractiveScene
-from isaaclab.scene import InteractiveSceneCfg
-from humanoid_il.terrains.ray_caster_cfg import RayCasterCfg
-from isaaclab.sensors import ContactSensor, RayCaster
-from isaaclab.sim import PhysxCfg, SimulationContext
-from isaaclab.terrains.terrain_importer_cfg import TerrainImporterCfg
+from isaaclab.scene import InteractiveScene, InteractiveSceneCfg
+from isaaclab.sensors import ContactSensor, ContactSensorCfg, RayCaster, RayCasterCfg, TiledCameraCfg, patterns
+from isaaclab.sim import SimulationContext
+from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils.buffers import CircularBuffer, DelayBuffer
-from rsl_rl.env import VecEnv
-from isaaclab.assets import RigidObject, RigidObjectCfg
-from isaaclab.sensors import CameraCfg, TiledCameraCfg
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
-from isaaclab.sensors import ContactSensorCfg, patterns
+
+from isaaclab_physx.physics import PhysxCfg
 
 from humanoid_il.envs.base.base_env import BaseEnv
 from humanoid_il.envs.base.base_env_config import BaseEnvCfg
-from humanoid_il.utils.env_utils.scene import SceneCfg
-from typing import TYPE_CHECKING
-import cv2
 
 if TYPE_CHECKING:
     from humanoid_il.envs.base.base_env_config import BaseSceneCfg
@@ -120,7 +114,7 @@ class SceneCfg(InteractiveSceneCfg):
                 ),
                 offset=TiledCameraCfg.OffsetCfg(
                     pos=(0.1, 0, 0.27987),
-                    rot=(1, 0.0, 0, 0.0),
+                    rot=(0.0, 0.0, 0, 1.0), # Isaac Lab 3.0 uses XYZW instead of WXYZ quaternion ordering
                     convention="world",
                 ),
             )
@@ -362,7 +356,7 @@ class G1BallEnv(BaseEnv):
         command = self.command_generator.command
         joint_pos = robot.data.joint_pos - robot.data.default_joint_pos
         joint_vel = robot.data.joint_vel - robot.data.default_joint_vel
-        action = self.action_buffer._circular_buffer.buffer[:, -1, :]
+        action = self.action_buffer.latest
         # Hang: When change the observation remember to change the noise_vec in init_obs_buffer !!!
         current_actor_obs = torch.cat(
             [
@@ -416,7 +410,7 @@ class G1BallEnv(BaseEnv):
         command = self.command_generator.command
         joint_pos = robot.data.joint_pos - robot.data.default_joint_pos
         joint_vel = robot.data.joint_vel - robot.data.default_joint_vel
-        action = self.loco_action_buffer._circular_buffer.buffer[:, -1, :]
+        action = self.action_buffer.latest
         # Hang: When change the observation remember to change the noise_vec in init_obs_buffer !!!
         current_actor_obs = torch.cat(
             [

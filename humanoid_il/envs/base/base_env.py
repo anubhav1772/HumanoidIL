@@ -10,7 +10,8 @@
 # with modifications by Legged Lab Project (BSD-3-Clause license).
 
 import isaaclab.sim as sim_utils
-import isaacsim.core.utils.torch as torch_utils  # type: ignore
+# import isaacsim.core.utils.torch as torch_utils  # type: ignore
+from isaaclab.utils.seed import configure_seed
 import numpy as np
 import torch
 from isaaclab.assets.articulation import Articulation
@@ -19,8 +20,12 @@ from isaaclab.managers import EventManager, RewardManager, CurriculumManager
 from isaaclab.managers.scene_entity_cfg import SceneEntityCfg
 from isaaclab.scene import InteractiveScene
 from isaaclab.sensors import ContactSensor, RayCaster
-from isaaclab.sim import PhysxCfg, SimulationContext
-from isaaclab.utils.buffers import CircularBuffer, DelayBuffer
+#from isaaclab.sim import PhysxCfg, SimulationContext
+from isaaclab.sim import SimulationContext
+from isaaclab_physx.physics import PhysxCfg
+#from isaaclab.utils.buffers import CircularBuffer, DelayBuffer
+from isaaclab.utils.buffers import CircularBuffer
+from humanoid_il.utils.buffers import ActionDelayBuffer
 from rsl_rl.env import VecEnv
 
 from humanoid_il.envs.base.base_env_config import BaseEnvCfg
@@ -44,7 +49,8 @@ class BaseEnv(VecEnv):
             device=cfg.device,
             dt=cfg.sim.dt,
             render_interval=cfg.sim.decimation,
-            physx=PhysxCfg(gpu_max_rigid_patch_count=cfg.sim.physx.gpu_max_rigid_patch_count),
+            #physx=PhysxCfg(gpu_max_rigid_patch_count=cfg.sim.physx.gpu_max_rigid_patch_count),
+            physics=PhysxCfg(gpu_max_rigid_patch_count=cfg.sim.physx.gpu_max_rigid_patch_count),
             physics_material=sim_utils.RigidBodyMaterialCfg(
                 friction_combine_mode="multiply",
                 restitution_combine_mode="multiply",
@@ -54,7 +60,7 @@ class BaseEnv(VecEnv):
         )
         self.sim = SimulationContext(sim_cfg)
 
-        scene_cfg = SceneCfg(config=cfg.scene, physics_dt=self.physics_dt, step_dt=self.step_dt)
+        scene_cfg = SceneCfg(config=cfg.scene, physics_dt=self.physics_dt, step_dt=self.step_dt)       
         self.scene = InteractiveScene(scene_cfg)
         self.sim.reset()
 
@@ -118,8 +124,13 @@ class BaseEnv(VecEnv):
         self.clip_obs = self.cfg.normalization.clip_observations
 
         self.action_scale = self.cfg.robot.action_scale
-        self.action_buffer = DelayBuffer(
-            self.cfg.domain_rand.action_delay.params["max_delay"], self.num_envs, device=self.device
+        #self.action_buffer = DelayBuffer(
+        #    self.cfg.domain_rand.action_delay.params["max_delay"], self.num_envs, device=self.device
+        #)
+        self.action_buffer = ActionDelayBuffer(
+            self.cfg.domain_rand.action_delay.params["max_delay"],
+            self.num_envs,
+            device=self.device,
         )
         self.action_buffer.compute(
             torch.zeros(self.num_envs, self.num_actions, dtype=torch.float, device=self.device, requires_grad=False)
@@ -164,7 +175,9 @@ class BaseEnv(VecEnv):
         command = self.command_generator.command
         joint_pos = robot.data.joint_pos - robot.data.default_joint_pos
         joint_vel = robot.data.joint_vel - robot.data.default_joint_vel
-        action = self.action_buffer._circular_buffer.buffer[:, -1, :]
+        #action = self.action_buffer._circular_buffer.buffer[:, -1, :]
+        #action = self.last_actions
+        action = self.action_buffer.latest
         current_actor_obs = torch.cat(
             [
                 ang_vel * self.obs_scales.ang_vel,
@@ -246,7 +259,7 @@ class BaseEnv(VecEnv):
         self.sim.forward()
 
     def step(self, actions: torch.Tensor):
-
+        
         delayed_actions = self.action_buffer.compute(actions)
 
         cliped_actions = torch.clip(delayed_actions, -self.clip_actions, self.clip_actions).to(self.device)
@@ -360,12 +373,16 @@ class BaseEnv(VecEnv):
         self.extras["observations"] = {"critic": critic_obs}
         return actor_obs, self.extras
 
+    #@staticmethod
+    #def seed(seed: int = -1) -> int:
+    #    try:
+    #        import omni.replicator.core as rep  # type: ignore
+    #
+    #        rep.set_global_seed(seed)
+    #    except ModuleNotFoundError:
+    #        pass
+    #    return torch_utils.set_seed(seed)
+
     @staticmethod
     def seed(seed: int = -1) -> int:
-        try:
-            import omni.replicator.core as rep  # type: ignore
-
-            rep.set_global_seed(seed)
-        except ModuleNotFoundError:
-            pass
-        return torch_utils.set_seed(seed)
+        return configure_seed(None if seed == -1 else seed)
