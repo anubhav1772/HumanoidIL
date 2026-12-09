@@ -14,7 +14,7 @@ import argparse
 from isaaclab.app import AppLauncher
 from rsl_rl.runners import OnPolicyRunner
 
-from humanoid_il.utils import task_registry
+from humanoid_il.utils.task_registry import task_registry
 
 # local imports
 import humanoid_il.utils.cli_args as cli_args  # isort: skip

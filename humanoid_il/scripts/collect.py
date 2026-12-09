@@ -6,7 +6,7 @@ from datetime import datetime
 from isaaclab.app import AppLauncher
 from tqdm import tqdm
 
-from humanoid_il.utils import task_registry
+from humanoid_il.utils.task_registry import task_registry
 from humanoid_il.dataset.dataset import TrajectoryBuffer
 
 # local imports
