@@ -1,6 +1,12 @@
 # HumanoidIL
 
-\<p align="center">   \<img alt="Python 3.12" src="[https://img.shields.io/badge/Python-3.12-3776AB?logo=python\&amp;logoColor=white](https://img.shields.io/badge/Python-3.12-3776AB?logo=python\&amp;logoColor=white)">   \<img alt="PyTorch 2.11" src="[https://img.shields.io/badge/PyTorch-2.11-EE4C2C?logo=pytorch\&amp;logoColor=white](https://img.shields.io/badge/PyTorch-2.11-EE4C2C?logo=pytorch\&amp;logoColor=white)">   \<img alt="Isaac Lab 3.0" src="[https://img.shields.io/badge/Isaac%20Lab-3.0-76B900?logo=nvidia\&amp;logoColor=white](https://img.shields.io/badge/Isaac%20Lab-3.0-76B900?logo=nvidia\&amp;logoColor=white)">   \<img alt="Unitree G1" src="[https://img.shields.io/badge/Robot-Unitree%20G1-467B66](https://img.shields.io/badge/Robot-Unitree%20G1-467B66)">   \<img alt="CUDA 13.0" src="[https://img.shields.io/badge/CUDA-13.0-76B900?logo=nvidia\&amp;logoColor=white](https://img.shields.io/badge/CUDA-13.0-76B900?logo=nvidia\&amp;logoColor=white)">   \<img alt="Dataset 4.864M" src="[https://img.shields.io/badge/Demonstrations-4.864M-0078D4](https://img.shields.io/badge/Demonstrations-4.864M-0078D4)">   \<img alt="Under Development" src="[https://img.shields.io/badge/Status-Active%20Development-orange](https://img.shields.io/badge/Status-Active%20Development-orange)"> \</p>
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.11-EE4C2C?logo=pytorch&logoColor=white)
+![Isaac Lab](https://img.shields.io/badge/Isaac%20Lab-3.0-76B900?logo=nvidia&logoColor=white)
+![CUDA](https://img.shields.io/badge/CUDA-13.0-76B900?logo=nvidia&logoColor=white)
+![Unitree G1](https://img.shields.io/badge/Robot-Unitree%20G1-467B66)
+![Dataset](https://img.shields.io/badge/Demonstrations-4.864M-0078D4)
+![Status](https://img.shields.io/badge/Status-Active%20Development-orange)
 
 A modular humanoid imitation learning framework for acquiring whole-body motor skills from expert policies, human motion datasets and teleoperation.
 
