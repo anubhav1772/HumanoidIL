@@ -10,16 +10,29 @@ def add_expert_args(parser):
     parser.add_argument("--clean", action="store_true", help="Disable observation noise, pushes and joint-reset randomization")
 
 
-def make_env(args):
+def make_env(args, visualizer_cfgs=None):
     # Called only after AppLauncher starts Isaac Sim.
     import humanoid_il.envs  # task registration
-    from humanoid_il.utils import task_registry
+    from humanoid_il.utils.task_registry import task_registry
 
     if args.num_envs <= 0 or args.steps <= 0:
         raise ValueError("num_envs and steps must be positive")
     cfg, _ = task_registry.get_cfgs(args.task)
     cfg.scene.num_envs = args.num_envs
     cfg.scene.seed = args.seed
+    if visualizer_cfgs is not None:
+        cfg.sim.visualizer_cfgs = visualizer_cfgs
+    if getattr(args, "velocity", None) is not None:
+        import math
+        for name, value in zip(("lin_vel_x", "lin_vel_y", "ang_vel_z"), args.velocity):
+            low, high = getattr(cfg.commands.ranges, name)
+            if not math.isfinite(value) or not low <= value <= high:
+                raise ValueError(f"Fixed command {name}={value} is outside [{low}, {high}]")
+            setattr(cfg.commands.ranges, name, (value, value))
+        cfg.commands.heading_command = False
+        cfg.commands.rel_heading_envs = 0.0
+        cfg.commands.rel_standing_envs = 0.0
+        # Keep the original whole-body commands and resampling interval.
     if getattr(args, "device", None) is not None:
         cfg.device = args.device
     if args.clean:
