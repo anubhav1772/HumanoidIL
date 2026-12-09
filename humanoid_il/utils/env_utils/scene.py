@@ -46,10 +46,15 @@ class SceneCfg(InteractiveSceneCfg):
                 static_friction=1.0,
                 dynamic_friction=1.0,
             ),
-            visual_material=sim_utils.MdlFileCfg(
-                mdl_path=f"{ISAACLAB_NUCLEUS_DIR}/Materials/TilesMarbleSpiderWhiteBrickBondHoned/TilesMarbleSpiderWhiteBrickBondHoned.mdl",
-                project_uvw=True,
-                texture_scale=(0.25, 0.25),
+            #visual_material=sim_utils.MdlFileCfg(
+            #    mdl_path=f"{ISAACLAB_NUCLEUS_DIR}/Materials/TilesMarbleSpiderWhiteBrickBondHoned/TilesMarbleSpiderWhiteBrickBondHoned.mdl",
+            #    project_uvw=True,
+            #    texture_scale=(0.25, 0.25),
+            #),
+            visual_material=sim_utils.PreviewSurfaceCfg(
+                diffuse_color=(0.20, 0.23, 0.27),
+                metallic=0.0,
+                roughness=0.8,
             ),
             debug_vis=False,
         )
@@ -67,7 +72,7 @@ class SceneCfg(InteractiveSceneCfg):
         self.sky_light = AssetBaseCfg(
             prim_path="/World/skyLight",
             spawn=sim_utils.DomeLightCfg(
-                intensity=750.0,
+                intensity=400.0, # 750.0
                 texture_file=(
                     f"{ISAAC_NUCLEUS_DIR}/Materials/Textures/Skies/PolyHaven/kloofendal_43d_clear_puresky_4k.hdr"
                 ),
