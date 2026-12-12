@@ -8,10 +8,12 @@
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&amp;logoColor=white">
   <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-2.11-EE4C2C?logo=pytorch&amp;logoColor=white">
   <img alt="Isaac Lab 3.0" src="https://img.shields.io/badge/Isaac%20Lab-3.0-76B900?logo=nvidia&amp;logoColor=white">
+  <img alt="MuJoCo" src="https://img.shields.io/badge/Visualization-MuJoCo-202D40">
   <img alt="Unitree G1" src="https://img.shields.io/badge/Robot-Unitree%20G1-467B66">
   <img alt="4.864M demonstrations" src="https://img.shields.io/badge/Demonstrations-4.864M-0078D4">
   <img alt="Behaviour cloning" src="https://img.shields.io/badge/BC-Validated-22863A">
   <img alt="DAgger" src="https://img.shields.io/badge/DAgger-Validated-22863A">
+  <img alt="Motion retargeting" src="https://img.shields.io/badge/Motion%20Retargeting-GMR-22863A">
 </p>
 
 <p align="center">
@@ -19,7 +21,7 @@
   <br><sub>PPO expert (left), BC-Full (centre), DAgger-3 (right). Qualitative forward-locomotion comparison.</sub>
 </p>
 
-HumanoidIL develops reusable robot learning pipelines for humanoid motor skills. The initial platform is **Unitree G1**, with large-scale parallel simulation in Isaac Lab. Current capabilities include expert demonstration collection, dataset auditing, behaviour cloning (BC), dataset aggregation (DAgger), and closed-loop evaluation. Human motion retargeting, motion tracking, teleoperation, generative policies and portable deployment are planned extensions.
+HumanoidIL develops reusable robot learning pipelines for humanoid motor skills. The initial platform is **Unitree G1**, with large-scale parallel simulation in Isaac Lab. Current capabilities include expert demonstration collection, dataset auditing, behaviour cloning (BC), dataset aggregation (DAgger), closed-loop evaluation, and human-to-G1 motion retargeting with cross-simulator kinematic validation. Reference-conditioned motion tracking, teleoperation, generative policies and portable deployment are planned extensions.
 
 ## Results at a glance
 
@@ -28,7 +30,43 @@ HumanoidIL develops reusable robot learning pipelines for humanoid motor skills.
 - **1.536M** additional expert-labelled student-induced observations over three DAgger rounds.
 - **28.4% lower online imitation MSE** than BC-Full and **12.7% lower** than continued BC at the same additional optimization budget, across three independent evaluation seeds.
 
-## Learning pipeline
+- **50 Hz** human-motion references for the 29-DoF G1, with sub-micrometre body-origin FK RMSE on a 149-frame smoke test.
+
+## Human motion retargeting
+
+<p align="center">
+  <img src="media/g1_walk_comparison.gif" alt="Synchronized human motion-capture skeleton and retargeted Unitree G1 mesh in MuJoCo" width="100%">
+  <br><sub>Human motion capture (left) and GMR-retargeted Unitree G1 (right), synchronized in reference time.</sub>
+</p>
+
+The motion pipeline converts LAFAN1 BVH sequences into named 29-joint G1 reference trajectories using [General Motion Retargeting (GMR)](https://github.com/YanjieZe/GMR). It preserves root pose, joint positions, estimated velocities and source-motion provenance for future reference-conditioned RL.
+
+```mermaid
+flowchart LR
+    H[Human BVH] --> F[Skeleton preprocessing]
+    F --> G[GMR differential IK]
+    G --> R[50 Hz G1 reference]
+    R --> A[Trajectory audit]
+    R --> I[Isaac Lab FK validation]
+    R --> M[MuJoCo mesh playback]
+    H --> C[Synchronized comparison]
+    M --> C
+    A -. Planned .-> T[Reference-conditioned RL]
+```
+
+| Kinematic smoke test | Result |
+|---|---:|
+| Reference frames / sampling rate | 149 / 50 Hz |
+| Matched Isaac Lab / MuJoCo bodies | 34 |
+| Isaac Lab body-origin FK RMSE / max | 0.487 / 1.720 µm |
+| Local MuJoCo FK RMSE / max | 0.138 / 0.269 µm |
+| Joint-position write/readback max error (Isaac Lab) | 0 rad |
+
+These errors measure reproduction of the **retargeted robot reference**, not human-to-robot tracking accuracy. Playback is kinematic, with no physics integration or learned tracking policy. Contact quality, dynamic feasibility and hardware deployment remain unvalidated. MuJoCo is used for visualization; Isaac Lab is used for numerical FK checks because kinematic-only Kit recordings showed stale mesh poses on the tested configuration.
+
+See [retargeting](docs/MOTION_RETARGETING.md), [Isaac Lab validation](docs/MOTION_PLAYBACK.md), [MuJoCo playback](docs/MUJOCO_PLAYBACK.md), and [synchronized recording](docs/MOTION_COMPARISON.md).
+
+## Expert-policy imitation pipeline
 
 ```mermaid
 flowchart LR
@@ -90,7 +128,7 @@ See [DAgger implementation](docs/DAGGER.md) and [DAgger results](docs/DAGGER_RES
 
 The student checkpoints contain the frozen normalizer, architecture and runtime contract; no demonstration data are needed for simulation playback. See the [student model card](checkpoints/g1/student/README.md).
 
-## Quick start
+## Quick start: expert-policy imitation
 
 Run from the repository root using a configured Isaac Lab 3.0 environment. On the tested Docker setup, activate the virtual environment before invoking the Isaac Lab launcher. Adjust the installation paths for other systems.
 
@@ -123,6 +161,115 @@ To run BC-Full instead, use `checkpoints/g1/student/bc_full.pt` and a fresh outp
 
 For native video recording, use `--num_envs 1 --steps 1005 --record-video --video-steps 1000 --video-stride 2` and omit `--visualizer none`. The comparison utility also produces labeled side-by-side MP4/GIF, local HTML reports and optional W&B logging; see [comparison documentation](docs/COMPARISON.md).
 
+## Quick start: human motion retargeting
+
+Retarget on a Linux host (e.g. GCP, outside Isaac Lab Docker), then inspect the generated references in MuJoCo on a local desktop. Keep GMR and Isaac Lab in separate Python environments.
+
+<details>
+<summary><strong>1. Install GMR and generate G1 references on GCP</strong></summary>
+
+Install Git, unzip and [uv](https://docs.astral.sh/uv/getting-started/installation/) if not already available. For reproducibility, use the GMR revision below rather than its moving main branch.
+
+```bash
+mkdir -p ~/workspace
+cd ~/workspace
+git clone https://github.com/YanjieZe/GMR.git
+cd GMR
+git checkout 25f56db79ac411258b377b6d4ccba0c8ff3372ac
+uv sync
+uv pip install --python .venv/bin/python daqp matplotlib pillow
+source .venv/bin/activate
+```
+
+If HumanoidIL is not already cloned, clone it alongside GMR:
+
+```bash
+cd ~/workspace
+git clone https://github.com/anubhav1772/HumanoidIL.git
+cd HumanoidIL
+```
+
+If it is already present, simply run `cd ~/workspace/HumanoidIL`. Do not install HumanoidIL's Isaac Lab dependencies into the GMR environment.
+
+Download `lafan1/lafan1.zip` from the [official LAFAN1 repository](https://github.com/ubisoft/ubisoft-laforge-animation-dataset) and extract it locally:
+
+```bash
+mkdir -p datasets/motion/raw/lafan1
+unzip /path/to/lafan1.zip -d datasets/motion/raw/lafan1
+BVH=$(find datasets/motion/raw/lafan1 -iname 'walk*.bvh' | sort | head -n 1)
+test -f "$BVH" || { echo 'No walking BVH found'; exit 1; }
+
+python -m humanoid_il.scripts.motion.retarget_bvh \
+    --bvh "$BVH" --max-frames 600 \
+    --gmr-revision "$(git -C ../GMR rev-parse HEAD)" \
+    --output datasets/motion/retargeted/g1_walk_20s
+```
+
+600 source frames are approximately 20 seconds at 30 Hz. Omit `--max-frames` for the entire sequence; choose a fresh output directory for each run. No SMPL assets or Isaac Sim installation are needed for this BVH workflow. The output contains `reference.npz`, `skeletons.npz`, `metadata.json` and `audit.json`.
+
+</details>
+
+<details>
+<summary><strong>2. Transfer and visualize locally in MuJoCo</strong></summary>
+
+On your laptop, use a separate Python environment with NumPy, SciPy and MuJoCo. Only the GMR MJCF and its meshes are required locally; the full GMR dependency stack is not needed for playback.
+
+```bash
+mkdir -p ~/Github
+cd ~/Github
+git clone https://github.com/YanjieZe/GMR.git
+git -C GMR checkout 25f56db79ac411258b377b6d4ccba0c8ff3372ac
+test -d HumanoidIL || git clone https://github.com/anubhav1772/HumanoidIL.git
+cd HumanoidIL
+python -m pip install numpy scipy mujoco matplotlib pillow 'imageio[ffmpeg]'
+mkdir -p datasets/motion/retargeted
+```
+
+Transfer the generated reference bundle privately (replace the placeholders with your own GCP instance, username and zone):
+
+```bash
+gcloud compute scp --recurse \
+    USER@INSTANCE:~/workspace/HumanoidIL/datasets/motion/retargeted/g1_walk_20s \
+    datasets/motion/retargeted/ --zone=ZONE
+```
+
+Interactive viewer (loops by default; press the viewer close button to stop):
+
+```bash
+python -m humanoid_il.scripts.motion.play_mujoco \
+    --motion datasets/motion/retargeted/g1_walk_20s \
+    --model ../GMR/assets/unitree_g1/g1_mocap_29dof.xml
+```
+
+Add `--check-only` for FK verification without a viewer, `--speed 0.5` for slow motion, or `--record-video outputs/motion/g1_walk_20s.mp4` for offline recording.
+
+</details>
+
+<details>
+<summary><strong>3. Record a synchronized human/G1 comparison</strong></summary>
+
+```bash
+python -m humanoid_il.scripts.motion.record_comparison \
+    --motion datasets/motion/retargeted/g1_walk_20s \
+    --model ../GMR/assets/unitree_g1/g1_mocap_29dof.xml \
+    --output outputs/motion/g1_walk_comparison.mp4 \
+    --label 'Walking | LAFAN1'
+```
+
+With FFmpeg installed, convert to a GIF:
+
+```bash
+ffmpeg -i outputs/motion/g1_walk_comparison.mp4 \
+    -vf "fps=20,scale=960:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" \
+    -loop 0 outputs/motion/g1_walk_comparison.gif
+```
+
+Both panels use the same reference timestamp, with human joint positions interpolated from the source rate. Cameras follow the pelvis separately; image scales are not calibrated. Keep generated data and recordings local unless redistribution is permitted.
+
+</details>
+
+See the [full setup and reference schema](docs/MOTION_RETARGETING.md) for installation details and [Isaac Lab validation](docs/MOTION_PLAYBACK.md) for the optional numerical cross-simulator check.
+
 ## Data and documentation
 
 The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,000 clean-test transitions. One 12-step training episode was excluded by numerical audit; the validation and test splits were retained unchanged. Raw NPZ shards and processed memory-mapped NPY arrays are generated locally and excluded from Git. DAgger rounds are stored separately and aggregated without duplicating the original data.
@@ -137,10 +284,14 @@ The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,0
 | [DAgger](docs/DAGGER.md) | Collection, aggregation and matched training controls |
 | [DAgger results](docs/DAGGER_RESULTS.md) | Three-round and independent-seed results |
 | [BC benchmark script](scripts/benchmark_bc.sh) | Reproduce the ten-scenario protocol |
+| [Motion retargeting](docs/MOTION_RETARGETING.md) | GMR installation, BVH processing, trajectory schema and audits |
+| [Isaac Lab reference validation](docs/MOTION_PLAYBACK.md) | Named joint/body mapping and FK parity |
+| [MuJoCo playback](docs/MUJOCO_PLAYBACK.md) | Local visualization and offline mesh recording |
+| [Human/G1 comparison](docs/MOTION_COMPARISON.md) | Synchronized skeleton and robot mesh video |
 
 ## Development roadmap
 
-- [ ] **M1 — Behaviour cloning and DAgger**
+- [x] **M1 — Behaviour cloning and DAgger**
   - [x] Isaac Lab 3.0 migration and frozen expert inference
   - [x] Parallel expert demonstration collection and trajectory auditing
   - [x] Dataset statistical analysis, preprocessing and memory-mapped loading
@@ -149,12 +300,18 @@ The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,0
   - [x] Online disagreement and multi-command robustness benchmark
   - [x] DAgger and matched continued-BC controls
   - [x] Independent-seed DAgger evaluation
-  - [ ] Reduced-observation distillation, policy export and deployment
-- [ ] **M2 — Human motion retargeting:** motion datasets, skeleton preprocessing, embodiment retargeting and visualization.
+- [ ] **M2 — Human motion retargeting** (core pipeline validated)
+  - [x] LAFAN1 BVH preprocessing and GMR integration
+  - [x] Named G1 reference schema, 50 Hz resampling and initial trajectory audits
+  - [x] Isaac Lab / MuJoCo kinematic FK validation
+  - [x] Local MuJoCo mesh playback and synchronized comparison recording
+  - [ ] Geometry-aware contact, sliding, penetration and collision diagnostics
+  - [ ] Batch retargeting and multi-clip reference library
 - [ ] **M3 — Whole-body motion tracking:** reference-conditioned RL, multi-skill learning and robustness.
 - [ ] **M4 — Human teleoperation:** pose estimation, retargeting and interactive demonstration recording.
 - [ ] **M5 — Scalable demonstration datasets:** multi-source integration, augmentation and standardized export.
 - [ ] **M6 — Advanced imitation learning:** temporal policies, action chunking, diffusion, flow matching and RL fine-tuning.
+- [ ] **Portable deployment:** policy export, runtime integration and deployment validation.
 
 ## Tested environment
 
@@ -169,4 +326,43 @@ The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,0
 | Execution | Docker |
 | Experiment tracking | W&B (optional) |
 
-Cross-simulator evaluation with MuJoCo, ONNX Runtime and [LeggedRuntime](https://github.com/anubhav1772/LeggedRuntime) is planned. Other hardware/software configurations have not been systematically tested.
+The table describes the Isaac Lab training environment. Motion retargeting has also been run in a separate GMR `uv` environment (Python 3.13) on the GCP host, with MuJoCo playback on a local Ubuntu 22.04 desktop. Cross-simulator kinematic consistency has been verified for the smoke-test motion; dynamic policy evaluation in MuJoCo, ONNX Runtime and [LeggedRuntime](https://github.com/anubhav1772/LeggedRuntime) remains planned.
+
+## Acknowledgements and citations
+
+Human motion retargeting uses [General Motion Retargeting (GMR)](https://github.com/YanjieZe/GMR), distributed under the MIT licence. Human motion-capture sequences are sourced from the [Ubisoft La Forge Animation Dataset (LAFAN1)](https://github.com/ubisoft/ubisoft-laforge-animation-dataset), licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/). The original dataset and generated reference arrays are not distributed with this repository. Motion demonstrations are intended for non-commercial research and education; redistribution of adapted data or media remains subject to the source licence and applicable permissions.
+
+- Araujo et al., [Retargeting Matters: General Motion Retargeting for Humanoid Motion Tracking](https://arxiv.org/abs/2510.02252), 2025.
+- Harvey et al., *Robust Motion In-Betweening*, ACM Transactions on Graphics (SIGGRAPH), 2020.
+
+<details>
+<summary>BibTeX</summary>
+
+```bibtex
+@article{joao2025gmr,
+  title={Retargeting Matters: General Motion Retargeting for Humanoid Motion Tracking},
+  author={Joao Pedro Araujo and Yanjie Ze and Pei Xu and Jiajun Wu and C. Karen Liu},
+  year={2025},
+  journal={arXiv preprint arXiv:2510.02252}
+}
+
+@software{ze2025gmr,
+  title={GMR: General Motion Retargeting},
+  author={Yanjie Ze and João Pedro Araújo and Jiajun Wu and C. Karen Liu},
+  year={2025},
+  url={https://github.com/YanjieZe/GMR},
+  note={GitHub repository}
+}
+
+@article{harvey2020robust,
+  author={Félix G. Harvey and Mike Yurick and Derek Nowrouzezahrai and Christopher Pal},
+  title={Robust Motion In-Betweening},
+  journal={ACM Transactions on Graphics (Proceedings of ACM SIGGRAPH)},
+  publisher={ACM},
+  volume={39},
+  number={4},
+  year={2020}
+}
+```
+
+</details>

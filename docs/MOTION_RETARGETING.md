@@ -2,9 +2,7 @@
 
 ## Scope and reproducibility
 
-Patch prepared against HumanoidIL `170c3681e08ce8228ef638358daff3da0a7ffc6e`.
-Only new files are added. BC/DAgger, simulator config, assets and README are
-unchanged. This is a kinematic preprocessing baseline, not a tracking policy.
+This is a kinematic preprocessing baseline, not a tracking policy.
 Do not train a policy on a motion until it has been reviewed and validated.
 
 External references:
@@ -16,46 +14,34 @@ Review dataset license and access terms before downloading or redistributing.
 Do not commit raw motion data or generated arrays. Existing `/datasets/` and
 `outputs/` ignores are sufficient. No external assets or source code are bundled.
 
-## 1. Apply the ZIP
+## 1. Host setup
 
-From the GCP host, in the root of HumanoidIL:
+Run retargeting on the GCP host, outside Isaac Lab Docker. Clone HumanoidIL and GMR into sibling directories. Keep the environments independent; do not install HumanoidIL's Isaac Lab dependencies into GMR.
 
 ```bash
-unzip -l /path/to/HumanoidIL_M2_motion_retargeting.zip
-unzip -n /path/to/HumanoidIL_M2_motion_retargeting.zip -d .
-git status --short
+mkdir -p ~/workspace
+cd ~/workspace
+test -d HumanoidIL || git clone https://github.com/anubhav1772/HumanoidIL.git
+test -d GMR || git clone https://github.com/YanjieZe/GMR.git
+cd GMR
+git checkout 25f56db79ac411258b377b6d4ccba0c8ff3372ac
 ```
 
-`-n` avoids overwriting files. The repository should already have
-`deployment_info.json` and the original G1 observation joint names. If your
-checkout has local modifications, inspect them before integrating the patch.
+## 2. Install GMR dependencies
 
-## 2. Isolate dependencies
-
-Run the CPU retargeter in a separate Python 3.10 environment. GMR's upstream
-instructions recommend Python 3.10; the existing Isaac Lab 3.0 environment
-uses Python 3.12 and should remain untouched. The following example assumes
-Conda is already installed (otherwise use your preferred Python 3.10 venv).
-Do not install HumanoidIL via setup.py into this environment: it pulls Isaac Lab.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed. The pinned revision's `pyproject.toml` supports Python 3.10–3.13. The GCP host workflow was tested with Python 3.13 and `uv sync`.
 
 ```bash
-REPO="$PWD"
+# From ~/workspace/GMR
+uv sync
+uv pip install --python .venv/bin/python daqp matplotlib pillow
+source .venv/bin/activate
 GMR="$HOME/workspace/GMR"
-conda create -n humanoid-motion python=3.10 -y
-conda activate humanoid-motion
-git clone https://github.com/YanjieZe/GMR.git "$GMR"
-git -C "$GMR" checkout 25f56db79ac411258b377b6d4ccba0c8ff3372ac
-python -m pip install -e "$GMR"
-python -m pip install scipy matplotlib pillow
-cd "$REPO"
+cd ~/workspace/HumanoidIL
 python -m unittest discover -s tests -p test_motion_reference.py -v
 ```
 
-Use the same host filesystem or bind mount if GMR runs outside Docker.
-The NPZ files can subsequently be consumed inside Isaac Lab. The wrapper uses
-GMR's library API, not its interactive viewer; no DISPLAY is needed for the
-retargeting or skeleton GIF. No SMPL model files are required for LAFAN1 BVH.
-Installation and integration have not yet been tested on the target VM.
+The GMR lockfile manages upstream dependencies; `daqp`, `matplotlib` and `pillow` are added for the retargeter and visualization. If `uv sync` is rerun, reinstall these extras if necessary. No SMPL files or display are needed for BVH retargeting. Keep the output on the host filesystem or bind mount it into the Isaac Lab container for numerical validation.
 
 ## 3. Source data
 
@@ -63,6 +49,11 @@ Start with one walking sequence from the original LAFAN1 BVH archive.
 Download `lafan1/lafan1.zip` from the official dataset repository following
 its access and license instructions (Git LFS may be needed). Extract it
 under `datasets/motion/raw/lafan1/`. Do not download the entire AMASS corpus.
+
+```bash
+mkdir -p datasets/motion/raw/lafan1
+unzip /path/to/lafan1.zip -d datasets/motion/raw/lafan1
+```
 
 ```bash
 find datasets/motion/raw/lafan1 -iname '*.bvh' | head
@@ -96,6 +87,8 @@ The output directory must be new. For a full clip, omit `--max-frames` and
 use a fresh output path. The solver operates at the source sample cadence;
 its internal iterative IK timestep is not necessarily the clip timestep.
 The output is resampled to 50 Hz by default (1/policy_dt in deployment_info).
+
+For a longer walking reference, use `--max-frames 600` and a new output directory such as `datasets/motion/retargeted/g1_walk_20s`. The beginning of some walking clips contains little root translation; inspect longer segments rather than assuming the first 90 frames contain steady walking.
 
 ## 5. Mathematical baseline
 
@@ -159,20 +152,17 @@ deployment snapshot, and the user-supplied GMR revision. A nonzero violation
 is reported, never silently clipped. An all-zero violation count does not
 prove dynamic feasibility, lack of collisions or valid contacts.
 
-## 7. Acceptance criteria and next work
+## 7. Local playback and comparison
 
-- Run CPU unit tests, then one real BVH smoke test.
+Privately copy the entire generated clip directory to the corresponding `datasets/motion/retargeted/` path on your desktop (e.g. with `gcloud compute scp --recurse`). Use the same GMR checkout locally for the MJCF and meshes. No GMR installation is required on the playback machine. See [MuJoCo playback](MUJOCO_PLAYBACK.md) and [synchronized comparison](MOTION_COMPARISON.md) for commands. For the optional Isaac Lab numerical check, see [kinematic reference playback](MOTION_PLAYBACK.md).
+
+## 8. Validation status and next work
+
+The 90-source-frame smoke test produced 149 reference frames at 50 Hz. Isaac Lab matched 34 named body origins (RMSE 4.865e-7 m, max 1.720e-6 m); local MuJoCo FK RMSE was 1.382e-7 m (max 2.686e-7 m). These are kinematic reproduction metrics, not human-to-robot error or dynamic validation.
+
 - Inspect skeletons, residuals, limits, root orientation and foot height.
-- Add an Isaac Lab kinematic reference player using the actual G1 USD,
-  writing root/joint states with named mapping; compare body FK to MJCF.
-- Add contact/sliding/penetration metrics using actual foot geometry and
-  motion-quality thresholds; reject or repair invalid clips.
-- Test walking, running, turning, crouching and upper-body motions before
-  batch ingestion. Preserve source/subject split provenance for M3.
-- Build a multi-clip reference library and a reference-conditioned PPO task.
-  Train the privileged teacher only after reference validation.
+- Add contact/sliding/penetration metrics using actual foot geometry and motion-quality thresholds; reject or repair invalid clips.
+- Test walking, running, turning, crouching and upper-body motions before batch ingestion. Preserve source/subject split provenance for M3.
+- Build a multi-clip reference library and a reference-conditioned PPO task. Train the teacher only after reference validation.
 
-The current stage intentionally does not include Isaac playback, contact
-correction, batch dataset management, SMPL ingestion, RL or hardware control.
-Suggested Git commits: `feat(motion): add G1 reference trajectory schema and preprocessing`,
-then `feat(retargeting): integrate GMR BVH baseline and headless visualization`.
+Contact correction, batch dataset management, SMPL ingestion, RL tracking and hardware control remain outside the validated baseline.

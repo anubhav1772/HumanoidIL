@@ -1,6 +1,6 @@
 # M2 — G1 USD kinematic reference playback
 
-Prerequisite: the M2 retargeting patch, completed `g1_walk_smoke` clip (reference.npz and skeletons.npz), and the existing Isaac Lab 3.0 Docker environment. No GMR installation is needed inside Docker. Extract the ZIP at the repository root on the host; the repository and datasets must be mounted inside the container.
+Prerequisite: a completed `g1_walk_smoke` clip (reference.npz and skeletons.npz), and the existing Isaac Lab 3.0 Docker environment. No GMR installation is needed inside Docker. The repository and datasets must be mounted inside the container.
 
 The script loads the existing G1 USD configuration in a minimal scene, with no RL environment, policy, command generator or randomization. It writes the root pose and joint positions, calls `sim.forward()` without physics integration, and compares readback and named body-frame origins against the MuJoCo reference. The first frame's identity root orientation determines the Isaac tensor quaternion convention; the stored reference is always wxyz. The script does not clip, repair, or remove trajectory frames. No reference velocities are applied. This stage cannot establish balance, foot contacts, ground penetration, self-collision or dynamic feasibility.
 
@@ -19,7 +19,7 @@ $LAB -p -m humanoid_il.scripts.motion.play_reference \
     --visualizer none
 ```
 
-Run a separate video test with a fresh output (omit `--visualizer none`):
+Optional diagnostic video test with a fresh output (omit `--visualizer none`). **Known issue:** on the tested Isaac Lab 3.0 / Isaac Sim 6.2 setup, kinematic-only Kit recordings showed a static robot despite correct tensor readback and FK. Use [MuJoCo playback](MUJOCO_PLAYBACK.md) for mesh animation instead.
 
 ```bash
 $LAB -p -m humanoid_il.scripts.motion.play_reference \
@@ -41,6 +41,6 @@ Readback errors above 1e-3 m/rad fail immediately. The default FK max-deviation 
 
 After this test, implement geometry-aware foot clearance, penetration, stance/sliding and collision diagnostics before batch processing and M3 reference tracking. Link origins are not sole contact points. Do not infer contact from ankle height alone.
 
-Local validation: pure NumPy tests and Python syntax compilation. Isaac Lab/Kit smoke test must be executed on GCP. No existing files are modified by this patch.
+## Observed validation
 
-Suggested commit: `feat(motion): add Isaac G1 kinematic reference playback and FK parity diagnostics`.
+On the GCP smoke test (149 frames, 50 Hz), 34 matched body origins had RMSE 4.865e-7 m and maximum deviation 1.720e-6 m. Maximum joint-position write/readback error was zero. The run used no physics integration; `physics_validated=false`. This validates pose reproduction for the tested clip, not dynamic feasibility or the fidelity of the rendered Kit frames.

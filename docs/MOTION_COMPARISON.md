@@ -1,9 +1,9 @@
 # Synchronized human/G1 video
 
-Uses the existing `reference.npz` and `skeletons.npz` from the same retargeted clip. No GMR rerun, Isaac Lab, or physics integration is necessary. Requires the original GMR 29-DoF MJCF and the existing `play_mujoco.py` module (either viewer or recording patch).
+Uses the existing `reference.npz` and `skeletons.npz` from the same retargeted clip. No GMR rerun, Isaac Lab, or physics integration is necessary. Requires the original GMR 29-DoF MJCF, its mesh dependencies and the `play_mujoco.py` module. See [local setup](MUJOCO_PLAYBACK.md) and [GCP retargeting](MOTION_RETARGETING.md).
 
 ```bash
-python -m pip install matplotlib pillow 'imageio[ffmpeg]'
+python -m pip install numpy scipy mujoco matplotlib pillow 'imageio[ffmpeg]'
 python -m unittest discover -s tests -p test_motion_comparison.py -v
 python -m humanoid_il.scripts.motion.record_comparison \
     --motion datasets/motion/retargeted/g1_walk_20s \
@@ -16,4 +16,4 @@ Both panels use the selected reference-frame timestamp: the robot is rendered fr
 
 On Linux desktop use the default MuJoCo GL backend. If context initialization fails in a headless session try `MUJOCO_GL=egl` before Python, or use `osmesa` if installed. No automatic fallback is performed. The output uses a temporary directory and is published only after successful recording.
 
-LAFAN1: Ubisoft La Forge, Harvey et al., *Robust Motion In-Betweening* (SIGGRAPH 2020), https://github.com/ubisoft/ubisoft-laforge-animation-dataset, CC BY-NC-ND 4.0 https://creativecommons.org/licenses/by-nc-nd/4.0/. GMR: https://github.com/YanjieZe/GMR. The license does not itself authorize public sharing of adapted material. Keep LAFAN1-derived outputs private unless you have permission or another applicable legal basis. Use an appropriately licensed or self-recorded source for public videos. No raw or derived motion data is included in this patch.
+LAFAN1: Ubisoft La Forge, Harvey et al., *Robust Motion In-Betweening* (SIGGRAPH 2020), https://github.com/ubisoft/ubisoft-laforge-animation-dataset, CC BY-NC-ND 4.0 https://creativecommons.org/licenses/by-nc-nd/4.0/. GMR: https://github.com/YanjieZe/GMR. The license does not itself authorize public sharing of adapted material. Keep LAFAN1-derived outputs private unless you have permission or another applicable legal basis. Use an appropriately licensed or self-recorded source for public videos. Do not commit raw motion files or generated reference arrays. The repository uses demonstration media separately from the data pipeline.
