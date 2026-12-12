@@ -24,6 +24,13 @@ outputs/
 !/checkpoints/g1/expert/policy.pt
 !/checkpoints/g1/expert/README.md
 
+# Retain pretrained G1 imitation policies
+!/checkpoints/g1/student/
+/checkpoints/g1/student/*
+!/checkpoints/g1/student/bc_full.pt
+!/checkpoints/g1/student/dagger_03.pt
+!/checkpoints/g1/student/README.md
+
 # Python artifacts
 __pycache__/
 *.py[cod]
