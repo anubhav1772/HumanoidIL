@@ -31,6 +31,12 @@ outputs/
 !/checkpoints/g1/student/dagger_03.pt
 !/checkpoints/g1/student/README.md
 
+# Retain pretrained G1 motion tracking policy
+!/checkpoints/g1/tracking/
+/checkpoints/g1/tracking/*
+!/checkpoints/g1/tracking/ppo_single_motion.pt
+!/checkpoints/g1/tracking/README.md
+
 # Python artifacts
 __pycache__/
 *.py[cod]

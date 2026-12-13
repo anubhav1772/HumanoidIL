@@ -1,0 +1,20 @@
+{
+  "mode": "zero_residual_pd",
+  "episodes": 64,
+  "completed": 0,
+  "failed": 64,
+  "incomplete": 0,
+  "mean_steps": 50.015625,
+  "mean_step_metrics": {
+    "joint_pos_error": 0.07831836491823196,
+    "joint_vel_error": 0.549143373966217,
+    "root_pos_error": 0.19371239840984344,
+    "root_rot_error": 0.2946780323982239,
+    "root_lin_error": 0.7323116064071655,
+    "root_ang_error": 1.3319975137710571,
+    "body_pos_error": 0.04881581664085388,
+    "left_foot_force_indicator": 0.9065917134284973,
+    "right_foot_force_indicator": 0.8922211527824402,
+    "reward": 4.456201553344727
+  }
+}

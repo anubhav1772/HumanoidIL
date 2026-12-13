@@ -1,0 +1,20 @@
+{
+  "mode": "ppo",
+  "episodes": 64,
+  "completed": 64,
+  "failed": 0,
+  "incomplete": 0,
+  "mean_steps": 200.0,
+  "mean_step_metrics": {
+    "joint_pos_error": 0.08377432823181152,
+    "joint_vel_error": 0.8889879584312439,
+    "root_pos_error": 0.08034095913171768,
+    "root_rot_error": 0.07632288336753845,
+    "root_lin_error": 0.1338285505771637,
+    "root_ang_error": 0.694243848323822,
+    "body_pos_error": 0.03225819021463394,
+    "left_foot_force_indicator": 0.9267968535423279,
+    "right_foot_force_indicator": 0.8728906512260437,
+    "reward": 5.320621967315674
+  }
+}
