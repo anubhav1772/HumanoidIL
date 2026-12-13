@@ -62,9 +62,13 @@ flowchart LR
 | Local MuJoCo FK RMSE / max | 0.138 / 0.269 µm |
 | Joint-position write/readback max error (Isaac Lab) | 0 rad |
 
-These errors measure reproduction of the **retargeted robot reference**, not human-to-robot tracking accuracy. Playback is kinematic, with no physics integration or learned tracking policy. Contact quality, dynamic feasibility and hardware deployment remain unvalidated. MuJoCo is used for visualization; Isaac Lab is used for numerical FK checks because kinematic-only Kit recordings showed stale mesh poses on the tested configuration.
+These errors measure reproduction of the **retargeted robot reference**, not human-to-robot tracking accuracy. Playback is kinematic, with no physics integration or learned tracking policy. Geometry-aware motion quality is audited separately; dynamic feasibility and hardware deployment remain unvalidated. MuJoCo is used for visualization; Isaac Lab is used for numerical FK checks because kinematic-only Kit recordings showed stale mesh poses on the tested configuration.
 
 See [retargeting](docs/MOTION_RETARGETING.md), [Isaac Lab validation](docs/MOTION_PLAYBACK.md), [MuJoCo playback](docs/MUJOCO_PLAYBACK.md), and [synchronized recording](docs/MOTION_COMPARISON.md).
+
+### Motion quality benchmark
+
+Four walking-labelled references (999 frames each at 50 Hz) were audited in MuJoCo 3.13.0 using identical thresholds. All four passed the checked joint position and velocity limits, but candidate support coverage ranged from 16.4% to 84.2%, and significant self-collision frames from 0% to 10.81%. These are geometric diagnostics, not evidence of force-supported contact or dynamic feasibility. `g1_walk1_subject2` is the provisional first tracking reference pending visual segment selection. See [diagnostic implementation](docs/MOTION_QUALITY.md) and [four-clip results](docs/MOTION_QUALITY_RESULTS.md).
 
 ## Expert-policy imitation pipeline
 
@@ -288,6 +292,8 @@ The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,0
 | [Isaac Lab reference validation](docs/MOTION_PLAYBACK.md) | Named joint/body mapping and FK parity |
 | [MuJoCo playback](docs/MUJOCO_PLAYBACK.md) | Local visualization and offline mesh recording |
 | [Human/G1 comparison](docs/MOTION_COMPARISON.md) | Synchronized skeleton and robot mesh video |
+| [Motion quality](docs/MOTION_QUALITY.md) | Geometry-aware contact, slip, penetration and collision audits |
+| [Motion quality results](docs/MOTION_QUALITY_RESULTS.md) | Four-clip benchmark and initial reference selection |
 
 ## Development roadmap
 
@@ -300,16 +306,16 @@ The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,0
   - [x] Online disagreement and multi-command robustness benchmark
   - [x] DAgger and matched continued-BC controls
   - [x] Independent-seed DAgger evaluation
-- [ ] **M2 — Human motion retargeting** (core pipeline validated)
+- [x] **M2 — Human motion retargeting** (core pipeline and diagnostic benchmark complete)
   - [x] LAFAN1 BVH preprocessing and GMR integration
   - [x] Named G1 reference schema, 50 Hz resampling and initial trajectory audits
   - [x] Isaac Lab / MuJoCo kinematic FK validation
   - [x] Local MuJoCo mesh playback and synchronized comparison recording
-  - [ ] Geometry-aware contact, sliding, penetration and collision diagnostics
-  - [ ] Batch retargeting and multi-clip reference library
-- [ ] **M3 — Whole-body motion tracking:** reference-conditioned RL, multi-skill learning and robustness.
+  - [x] Geometry-aware contact, sliding, penetration and collision diagnostics
+  - [x] Four-clip comparative quality benchmark
+- [ ] **M3 — Whole-body motion tracking:** reference selection, single-motion reference-conditioned RL, GPU-vectorized motion library, multi-skill learning and robustness.
 - [ ] **M4 — Human teleoperation:** pose estimation, retargeting and interactive demonstration recording.
-- [ ] **M5 — Scalable demonstration datasets:** multi-source integration, augmentation and standardized export.
+- [ ] **M5 — Scalable demonstration datasets:** batch ingestion, multi-source integration, augmentation and standardized export.
 - [ ] **M6 — Advanced imitation learning:** temporal policies, action chunking, diffusion, flow matching and RL fine-tuning.
 - [ ] **Portable deployment:** policy export, runtime integration and deployment validation.
 
