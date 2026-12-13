@@ -14,6 +14,7 @@
   <img alt="Behaviour cloning" src="https://img.shields.io/badge/BC-Validated-22863A">
   <img alt="DAgger" src="https://img.shields.io/badge/DAgger-Validated-22863A">
   <img alt="Motion retargeting" src="https://img.shields.io/badge/Motion%20Retargeting-GMR-22863A">
+  <img alt="Motion tracking" src="https://img.shields.io/badge/Motion%20Tracking-64%2F64-22863A">
 </p>
 
 <p align="center">
@@ -21,7 +22,7 @@
   <br><sub>PPO expert (left), BC-Full (centre), DAgger-3 (right). Qualitative forward-locomotion comparison.</sub>
 </p>
 
-HumanoidIL develops reusable robot learning pipelines for humanoid motor skills. The initial platform is **Unitree G1**, with large-scale parallel simulation in Isaac Lab. Current capabilities include expert demonstration collection, dataset auditing, behaviour cloning (BC), dataset aggregation (DAgger), closed-loop evaluation, and human-to-G1 motion retargeting with cross-simulator kinematic validation. Reference-conditioned motion tracking, teleoperation, generative policies and portable deployment are planned extensions.
+HumanoidIL develops reusable robot learning pipelines for humanoid motor skills. The initial platform is **Unitree G1**, with large-scale parallel simulation in Isaac Lab. Current capabilities include expert demonstration collection, dataset auditing, behaviour cloning (BC), dataset aggregation (DAgger), closed-loop evaluation, human-to-G1 motion retargeting with cross-simulator kinematic validation, and physics-based reference-conditioned whole-body motion tracking. Multi-motion tracking, teleoperation, generative policies and portable deployment are planned extensions.
 
 ## Results at a glance
 
@@ -31,6 +32,7 @@ HumanoidIL develops reusable robot learning pipelines for humanoid motor skills.
 - **28.4% lower online imitation MSE** than BC-Full and **12.7% lower** than continued BC at the same additional optimization budget, across three independent evaluation seeds.
 
 - **50 Hz** human-motion references for the 29-DoF G1, with sub-micrometre body-origin FK RMSE on a 149-frame smoke test.
+- **64/64** completed physical motion-tracking rollouts after 2,000 PPO iterations, versus 0/64 for reference-PD; mean root-position error **8.03 cm**.
 
 ## Human motion retargeting
 
@@ -39,7 +41,7 @@ HumanoidIL develops reusable robot learning pipelines for humanoid motor skills.
   <br><sub>Human motion capture (left) and GMR-retargeted Unitree G1 (right), synchronized in reference time.</sub>
 </p>
 
-The motion pipeline converts LAFAN1 BVH sequences into named 29-joint G1 reference trajectories using [General Motion Retargeting (GMR)](https://github.com/YanjieZe/GMR). It preserves root pose, joint positions, estimated velocities and source-motion provenance for future reference-conditioned RL.
+The motion pipeline converts LAFAN1 BVH sequences into named 29-joint G1 reference trajectories using [General Motion Retargeting (GMR)](https://github.com/YanjieZe/GMR). It preserves root pose, joint positions, estimated velocities and source-motion provenance for reference-conditioned RL.
 
 ```mermaid
 flowchart LR
@@ -51,7 +53,7 @@ flowchart LR
     R --> M[MuJoCo mesh playback]
     H --> C[Synchronized comparison]
     M --> C
-    A -. Planned .-> T[Reference-conditioned RL]
+    A --> T[Reference-conditioned RL]
 ```
 
 | Kinematic smoke test | Result |
@@ -62,13 +64,36 @@ flowchart LR
 | Local MuJoCo FK RMSE / max | 0.138 / 0.269 µm |
 | Joint-position write/readback max error (Isaac Lab) | 0 rad |
 
-These errors measure reproduction of the **retargeted robot reference**, not human-to-robot tracking accuracy. Playback is kinematic, with no physics integration or learned tracking policy. Geometry-aware motion quality is audited separately; dynamic feasibility and hardware deployment remain unvalidated. MuJoCo is used for visualization; Isaac Lab is used for numerical FK checks because kinematic-only Kit recordings showed stale mesh poses on the tested configuration.
+These errors measure reproduction of the **retargeted robot reference**, not human-to-robot tracking accuracy. Playback is kinematic, with no physics integration or learned tracking policy. Geometry-aware motion quality is audited separately; physical tracking of the selected reference is evaluated below. Hardware deployment remains unvalidated. MuJoCo is used for visualization; Isaac Lab is used for numerical FK checks because kinematic-only Kit recordings showed stale mesh poses on the tested configuration.
 
 See [retargeting](docs/MOTION_RETARGETING.md), [Isaac Lab validation](docs/MOTION_PLAYBACK.md), [MuJoCo playback](docs/MUJOCO_PLAYBACK.md), and [synchronized recording](docs/MOTION_COMPARISON.md).
 
 ### Motion quality benchmark
 
-Four walking-labelled references (999 frames each at 50 Hz) were audited in MuJoCo 3.13.0 using identical thresholds. All four passed the checked joint position and velocity limits, but candidate support coverage ranged from 16.4% to 84.2%, and significant self-collision frames from 0% to 10.81%. These are geometric diagnostics, not evidence of force-supported contact or dynamic feasibility. `g1_walk1_subject2` is the provisional first tracking reference pending visual segment selection. See [diagnostic implementation](docs/MOTION_QUALITY.md) and [four-clip results](docs/MOTION_QUALITY_RESULTS.md).
+Four walking-labelled references (999 frames each at 50 Hz) were audited in MuJoCo 3.13.0 using identical thresholds. All four passed the checked joint position and velocity limits, but candidate support coverage ranged from 16.4% to 84.2%, and significant self-collision frames from 0% to 10.81%. These are geometric diagnostics, not evidence of force-supported contact or dynamic feasibility. `g1_walk1_subject2` was selected for the initial single-motion tracking experiment. See [diagnostic implementation](docs/MOTION_QUALITY.md) and [four-clip results](docs/MOTION_QUALITY_RESULTS.md).
+
+## Whole-body motion tracking
+
+<p align="center">
+  <img src="media/g1_motion_tracking.gif" alt="Retargeted G1 reference and physics-controlled G1 after 2000 PPO iterations" width="100%">
+  <br><sub>Reference motion (left) and PPO-controlled G1 (right), after 2,000 training iterations. PhysX rollout rendered in MuJoCo.</sub>
+</p>
+
+A reference-conditioned residual PPO policy learns to reproduce GMR-retargeted human motion under physical constraints. The actor predicts bounded corrections to the next reference joint positions, which are executed through PD control at 50 Hz. Training uses reference-state initialization, 2,048 parallel training environments and periodic deterministic video evaluation.
+
+| Metric | Reference-PD | PPO-500 | PPO-2000 |
+|---|---:|---:|---:|
+| Completed episodes ↑ | 0/64 | 50/64 | **64/64** |
+| Completion rate ↑ | 0% | 78.13% | **100%** |
+| Mean episode length (steps) ↑ | 50.02 | 189.38 | **200.00** |
+| Root-position error (cm) ↓ | 19.37 | 25.13 | **8.03** |
+| Root-orientation error (°) ↓ | 16.88 | 13.23 | **4.37** |
+| Local body-position error (cm) ↓ | 4.88 | 5.49 | **3.23** |
+| Mean step reward ↑ | 4.456 | 4.539 | **5.321** |
+
+Evaluation: 64 episodes per controller, 200 control steps (4 s) per episode, seed 42, using reference frames 0–949 of `g1_walk1_subject2`. PPO-2000 was trained on approximately 98.3 million transitions. The demonstration uses the fixed reference segment beginning at frame 380. Tracking-error averages are affected by different survival durations; the results establish simulation performance on one reference motion, not generalization to unseen motions or hardware.
+
+See [motion tracking](docs/MOTION_TRACKING.md), [periodic video evaluation](docs/PERIODIC_TRACKING_VIDEO.md) and [experiment logging](docs/TRACKING_LOGGING.md).
 
 ## Expert-policy imitation pipeline
 
@@ -294,6 +319,9 @@ The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,0
 | [Human/G1 comparison](docs/MOTION_COMPARISON.md) | Synchronized skeleton and robot mesh video |
 | [Motion quality](docs/MOTION_QUALITY.md) | Geometry-aware contact, slip, penetration and collision audits |
 | [Motion quality results](docs/MOTION_QUALITY_RESULTS.md) | Four-clip benchmark and initial reference selection |
+| [Motion tracking](docs/MOTION_TRACKING.md) | Reference-conditioned residual PPO |
+| [Periodic tracking video](docs/PERIODIC_TRACKING_VIDEO.md) | Deterministic evaluation and synchronized recordings |
+| [Tracking logging](docs/TRACKING_LOGGING.md) | Experiment logging and run management |
 
 ## Development roadmap
 
@@ -313,7 +341,12 @@ The raw expert dataset contains 4,096,000 training, 512,000 validation and 256,0
   - [x] Local MuJoCo mesh playback and synchronized comparison recording
   - [x] Geometry-aware contact, sliding, penetration and collision diagnostics
   - [x] Four-clip comparative quality benchmark
-- [ ] **M3 — Whole-body motion tracking:** reference selection, single-motion reference-conditioned RL, GPU-vectorized motion library, multi-skill learning and robustness.
+- [ ] **M3 — Whole-body motion tracking**
+  - [x] Reference selection and single-motion reference-conditioned residual PPO
+  - [x] Checkpoint continuation and periodic video evaluation
+  - [x] Consolidated single-motion physical tracking evaluation
+  - [ ] GPU-vectorized multi-motion library and multi-skill learning
+  - [ ] Robustness and unseen-motion evaluation
 - [ ] **M4 — Human teleoperation:** pose estimation, retargeting and interactive demonstration recording.
 - [ ] **M5 — Scalable demonstration datasets:** batch ingestion, multi-source integration, augmentation and standardized export.
 - [ ] **M6 — Advanced imitation learning:** temporal policies, action chunking, diffusion, flow matching and RL fine-tuning.
