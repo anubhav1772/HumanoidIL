@@ -1,0 +1,175 @@
+{
+  "schema": "humanoidil_g1_multi_tracking_v1",
+  "clips": [
+    {
+      "id": 0,
+      "name": "walk1_subject2",
+      "path": "../../retargeted/g1_walk1_subject2",
+      "start_frame": 0,
+      "end_frame": 950,
+      "frames": 950,
+      "valid_starts": 750,
+      "reference_sha256": "292e4e2d7ffc41cbd0d5639b65be6adf67706ff3b3eafc7c0c00027ed0eb14b8",
+      "skeleton_sha256": "b5218a42cc75f27a7bee4292103824590f8e717c3a0d563a82eac5382a043add",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    },
+    {
+      "id": 1,
+      "name": "walk2_subject1",
+      "path": "../../retargeted/g1_walk2_subject1",
+      "start_frame": 101,
+      "end_frame": 510,
+      "frames": 409,
+      "valid_starts": 209,
+      "reference_sha256": "cc40b212da805f8d4ca69fb6481b6e0b42558a549e59e20c8979b4fb20cdc9b6",
+      "skeleton_sha256": "9b9fbb6e6a2af8dd570f03a32f38418465319cec959dfd3769475127a434ec2f",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    },
+    {
+      "id": 2,
+      "name": "run1_subject5",
+      "path": "../bundles/run1_subject5",
+      "start_frame": 0,
+      "end_frame": 406,
+      "frames": 406,
+      "valid_starts": 206,
+      "reference_sha256": "5c7057448a034a55ba4bf5b2125e598682caf1b84cc58e5670f697dfbf374c20",
+      "skeleton_sha256": "0eccc8af207c3668e480f63724f1cd029ad7321d3bf58097e70fb76221420064",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    },
+    {
+      "id": 3,
+      "name": "run2_subject4",
+      "path": "../bundles/run2_subject4",
+      "start_frame": 578,
+      "end_frame": 847,
+      "frames": 269,
+      "valid_starts": 69,
+      "reference_sha256": "10ee9d7ac158614d6f8d9ab05b1383036da11ad41a62dd6671c36b61da0c8f0d",
+      "skeleton_sha256": "d48fd202562213745774eff5bd892dc6d92aa99d5b113a3a0b02e26905c0dd0a",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    },
+    {
+      "id": 4,
+      "name": "aiming1_subject4",
+      "path": "../bundles/aiming1_subject4",
+      "start_frame": 127,
+      "end_frame": 991,
+      "frames": 864,
+      "valid_starts": 664,
+      "reference_sha256": "f66511ce8786b7e390340e8b26e82270d2c0d665817bc473503c86aca09c216d",
+      "skeleton_sha256": "262fef1215feeabf851b84cff357e3ff10cd7886c202efe382d3d96217d4c83f",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    },
+    {
+      "id": 5,
+      "name": "aiming2_subject5",
+      "path": "../bundles/aiming2_subject5",
+      "start_frame": 755,
+      "end_frame": 999,
+      "frames": 244,
+      "valid_starts": 44,
+      "reference_sha256": "ea02b5b78a3bf1a6b159ddf371b803627f18b948709fa57327a894d8af6c7c67",
+      "skeleton_sha256": "d182a0fbdf58f8bc950538f802701e285324a505205846bd42125b00d02508c0",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    },
+    {
+      "id": 6,
+      "name": "dance2_subject2",
+      "path": "../bundles/dance2_subject2",
+      "start_frame": 0,
+      "end_frame": 800,
+      "frames": 800,
+      "valid_starts": 600,
+      "reference_sha256": "fb61f3f440511f0c83c885d48e9ea542ba53d45b3356a03586f0ac0151101e78",
+      "skeleton_sha256": "1af53d9316d360892ab86801833390f86802aa063e1e4dde859efd2be405d6df",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    },
+    {
+      "id": 7,
+      "name": "dance1_subject2",
+      "path": "../bundles/dance1_subject2",
+      "start_frame": 0,
+      "end_frame": 285,
+      "frames": 285,
+      "valid_starts": 85,
+      "reference_sha256": "63282be437e00c6950252fa150d56a8366389a25336be33a0afd0ceab4c32d33",
+      "skeleton_sha256": "c2e776b08d49270d01ac2471ffc98c390ab3f774d1416b39b82cc3a8ca3665aa",
+      "gmr_model_sha256": "85a25128d42ad3cc8dd071c089806a2773a59ee0689edcc646aeb0201ae8f4c8"
+    }
+  ],
+  "episode_steps": 200,
+  "action_scale": 0.25,
+  "physics_dt": 0.005,
+  "decimation": 4,
+  "joint_names": [
+    "left_hip_pitch_joint",
+    "right_hip_pitch_joint",
+    "waist_yaw_joint",
+    "left_hip_roll_joint",
+    "right_hip_roll_joint",
+    "waist_roll_joint",
+    "left_hip_yaw_joint",
+    "right_hip_yaw_joint",
+    "waist_pitch_joint",
+    "left_knee_joint",
+    "right_knee_joint",
+    "left_shoulder_pitch_joint",
+    "right_shoulder_pitch_joint",
+    "left_ankle_pitch_joint",
+    "right_ankle_pitch_joint",
+    "left_shoulder_roll_joint",
+    "right_shoulder_roll_joint",
+    "left_ankle_roll_joint",
+    "right_ankle_roll_joint",
+    "left_shoulder_yaw_joint",
+    "right_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "right_elbow_joint",
+    "left_wrist_roll_joint",
+    "right_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "right_wrist_pitch_joint",
+    "left_wrist_yaw_joint",
+    "right_wrist_yaw_joint"
+  ],
+  "body_names": [
+    "torso_link",
+    "left_ankle_roll_link",
+    "right_ankle_roll_link",
+    "left_wrist_roll_link",
+    "right_wrist_roll_link"
+  ],
+  "observation_dim": 214,
+  "action_dim": 29,
+  "reward_specs": {
+    "joint_pos": [
+      1.5,
+      0.35
+    ],
+    "joint_vel": [
+      0.3,
+      4.0
+    ],
+    "root_pos": [
+      0.8,
+      0.25
+    ],
+    "root_rot": [
+      0.8,
+      0.5
+    ],
+    "root_lin": [
+      0.5,
+      0.6
+    ],
+    "root_ang": [
+      0.3,
+      2.0
+    ],
+    "body_pos": [
+      1.5,
+      0.15
+    ]
+  }
+}

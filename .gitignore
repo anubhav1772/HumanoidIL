@@ -49,3 +49,14 @@ venv/
 
 # Debugging artifacts
 *.log
+
+# Retain multi-skill motion tracking checkpoints
+!/checkpoints/g1/tracking/multiskill_1000/
+!/checkpoints/g1/tracking/multiskill_1000/model_999.pt
+!/checkpoints/g1/tracking/multiskill_1000/contract.json
+!/checkpoints/g1/tracking/multiskill_1000/config.json
+
+!/checkpoints/g1/tracking/multiskill_2000/
+!/checkpoints/g1/tracking/multiskill_2000/model_1999.pt
+!/checkpoints/g1/tracking/multiskill_2000/contract.json
+!/checkpoints/g1/tracking/multiskill_2000/config.json
