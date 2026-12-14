@@ -60,3 +60,22 @@ venv/
 !/checkpoints/g1/tracking/multiskill_2000/model_1999.pt
 !/checkpoints/g1/tracking/multiskill_2000/contract.json
 !/checkpoints/g1/tracking/multiskill_2000/config.json
+
+# Retain refined multi-skill G1 tracking policies
+!/checkpoints/g1/tracking/adaptive_500/
+!/checkpoints/g1/tracking/adaptive_500/model_499.pt
+!/checkpoints/g1/tracking/adaptive_500/contract.json
+!/checkpoints/g1/tracking/adaptive_500/config.json
+
+!/checkpoints/g1/tracking/adaptive_1500/
+!/checkpoints/g1/tracking/adaptive_1500/model_1499.pt
+!/checkpoints/g1/tracking/adaptive_1500/contract.json
+!/checkpoints/g1/tracking/adaptive_1500/config.json
+
+!/checkpoints/g1/tracking/adaptive_2000/
+!/checkpoints/g1/tracking/adaptive_2000/model_1999.pt
+!/checkpoints/g1/tracking/adaptive_2000/contract.json
+!/checkpoints/g1/tracking/adaptive_2000/config.json
+
+!/checkpoints/g1/tracking/adaptive_500/run.json
+!/checkpoints/g1/tracking/adaptive_500/sampling_final.json
