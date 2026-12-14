@@ -136,6 +136,9 @@ class MultiPeriodicVideoEnv(PeriodicVideoEnv):
         for k in ('motion_ids', 'start_frames', 'frame_ids'):
             if k in extras:
                 extras[k] = extras[k][:self.num_envs]
+        for k in ('smoothness', 'smoothness_valid'):
+            if k in extras:
+                extras[k] = {name: value[:self.num_envs] for name, value in extras[k].items()}
         return obs, extras
 
     def start_video(self, runner, completed_iterations, checkpoint):
@@ -229,6 +232,7 @@ def evaluate_balanced(env, policy, output, episodes_per_motion):
     counts = torch.zeros_like(ids)
     completed, failed = torch.zeros_like(active), torch.zeros_like(active)
     sums = {}
+    smoothness = None
     with torch.inference_mode():
         for _ in range(env.max_episode_length):
             action = policy(obs) if policy is not None else torch.zeros(env.num_envs, env.num_actions, device=env.device)
@@ -236,6 +240,11 @@ def evaluate_balanced(env, policy, output, episodes_per_motion):
             if not torch.equal(extras['motion_ids'][active], ids[active]):
                 raise RuntimeError('First episode motion changed unexpectedly')
             metrics = extras['metrics']
+            if 'smoothness' in extras:
+                from humanoid_il.motion.smoothness import SmoothnessStats
+                if smoothness is None:
+                    smoothness = SmoothnessStats(env.library)
+                smoothness.add(extras, active)
             counts += active.long()
             completed |= active & metrics['completed'].bool()
             failed |= active & metrics['failed'].bool()
@@ -258,6 +267,8 @@ def evaluate_balanced(env, policy, output, episodes_per_motion):
     episodes = [dict(env=i, motion_id=int(ids[i]), start_frame=int(starts[i]), steps=int(counts[i]),
                      completed=bool(completed[i]), failed=bool(failed[i]),
                      **{k: float(v[i]/counts[i]) for k, v in sums.items()}) for i in range(env.num_envs)]
+    if smoothness is not None:
+        result['smoothness'] = smoothness.report()
     (Path(output)/'metrics.json').write_text(json.dumps(result, indent=2, allow_nan=False)+'\n')
     (Path(output)/'episodes.json').write_text(json.dumps(episodes, indent=2, allow_nan=False)+'\n')
     return result

@@ -198,6 +198,10 @@ class G1TrackingEnv(VecEnv):
         metrics.update(left_foot_force_indicator=foot_loaded[:, 0].float(), right_foot_force_indicator=foot_loaded[:, 1].float(),
                        reward=reward, failed=failed.float(), completed=completed.float())
         self.last_metrics = metrics
+        # Optional observer: actual terminal state is still available here.
+        diagnostic_hook = getattr(self, '_pre_reset_diagnostics', None)
+        if diagnostic_hook is not None:
+            diagnostic_hook(actions, commands, state, target, foot_loaded)
         if self.record_env is not None:
             from humanoid_il.motion.tracking_record import transition_snapshot
             self.recorded_transition = transition_snapshot(self, self.record_env, state, target, raw_actions, actions, commands, force, metrics)

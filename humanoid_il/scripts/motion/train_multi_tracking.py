@@ -37,6 +37,21 @@ def main():
     group = p.add_mutually_exclusive_group()
     group.add_argument('--warm-start', type=Path, help='Load compatible network weights only; fresh Adam and iteration 0')
     group.add_argument('--resume', type=Path, help='Same multi-motion task, restore optimizer and iteration')
+    # Opt-in refinement; baseline CLI and network/physical contracts stay unchanged.
+    p.add_argument('--adaptive-sampling', action='store_true')
+    p.add_argument('--sampling-alpha', type=float, default=.05)
+    p.add_argument('--sampling-beta', type=float, default=.5)
+    p.add_argument('--sampling-exponent', type=float, default=1.)
+    p.add_argument('--sampling-min-duration', type=int, default=25)
+    p.add_argument('--refine-exploration', action='store_true')
+    p.add_argument('--refine-std', type=float, default=.5)
+    p.add_argument('--std-min', type=float, default=.05)
+    p.add_argument('--std-max', type=float, default=1.)
+    p.add_argument('--refine-entropy', type=float, default=.0005)
+    p.add_argument('--refine-lr', type=float, default=1e-4)
+    p.add_argument('--training-diagnostics', action='store_true')
+    p.add_argument('--smoothness-diagnostics', action='store_true', help='Measure reset-aware policy-rate motion derivatives in training or evaluation')
+    p.add_argument('--allow-legacy-sampler-resume', action='store_true', help='Migrate only the completed original adaptive run from sampling_final.json; sampler RNG is new')
     AppLauncher.add_app_launcher_args(p)
     args = p.parse_args()
     if min(args.num_envs, args.episodes_per_motion, args.episode_steps, args.iterations) < 1 or not math.isfinite(args.action_scale) or args.action_scale <= 0:
@@ -58,6 +73,22 @@ def main():
         p.error('Video requires an existing model and enough rollout steps per interval')
     if args.video_random_start and not args.video_interval:
         p.error('--video-random-start requires video')
+    refinement = args.adaptive_sampling or args.refine_exploration
+    diagnostics = args.training_diagnostics or refinement or (args.smoothness_diagnostics and args.mode == 'train')
+    if diagnostics and args.mode != 'train':
+        p.error('Refinement and training diagnostics require train mode')
+    if refinement and not (args.warm_start or args.resume):
+        p.error('Refinement requires --warm-start or --resume')
+    if args.allow_legacy_sampler_resume and not (args.resume and args.adaptive_sampling):
+        p.error('--allow-legacy-sampler-resume requires adaptive --resume')
+    if args.adaptive_sampling and not (0 < args.sampling_alpha <= 1 and 0 <= args.sampling_beta <= 1
+            and math.isfinite(args.sampling_exponent) and args.sampling_exponent >= 0
+            and 1 <= args.sampling_min_duration <= args.episode_steps):
+        p.error('Invalid adaptive sampling parameters')
+    if args.refine_exploration and not (all(math.isfinite(x) for x in (args.std_min, args.refine_std, args.std_max,
+            args.refine_entropy, args.refine_lr)) and 0 < args.std_min <= args.refine_std <= args.std_max
+            and args.refine_entropy >= 0 and args.refine_lr > 0):
+        p.error('Invalid exploration refinement parameters')
     # Count from manifest before creating the scene. Library later validates the complete contents.
     if args.mode != 'train':
         args.num_envs = len(json.loads(args.manifest.read_text())['motions'])*args.episodes_per_motion
@@ -93,7 +124,19 @@ def main():
         scene_args = copy.copy(args)
         if args.video_interval:
             scene_args.num_envs += 1
-        base = G1MultiTrackingEnv(scene_args)
+        sampler = None
+        if diagnostics or args.smoothness_diagnostics:
+            from humanoid_il.envs.g1.g1_refinement_tracking_env import G1RefinementTrackingEnv
+            from humanoid_il.motion.refinement import AdaptiveMotionSampler, RefinementStatsEnv, configure_exploration, install_exploration_projection
+            base = G1RefinementTrackingEnv(scene_args)
+            base.training_envs = args.num_envs
+            if args.adaptive_sampling:
+                sampler = AdaptiveMotionSampler(base.library, seed=args.seed + 100003, alpha=args.sampling_alpha,
+                                                beta=args.sampling_beta, exponent=args.sampling_exponent,
+                                                min_duration=args.sampling_min_duration)
+                base.sampler = sampler
+        else:
+            base = G1MultiTrackingEnv(scene_args)
         if args.video_interval:
             model_hash = sha256(args.video_model)
             if any(c['gmr_model_sha256'] != model_hash for c in base.library.clips):
@@ -103,22 +146,59 @@ def main():
         obs, _ = base.get_observations()
         contract = contract_for(base, obs)
         cfg = ppo_config(logger=args.logger, wandb_project=args.wandb_project)
+        if args.refine_exploration:
+            cfg['algorithm'].update(entropy_coef=args.refine_entropy, learning_rate=args.refine_lr)
+        refinement_cfg = dict(adaptive_sampling=args.adaptive_sampling, refine_exploration=args.refine_exploration,
+                              diagnostics=diagnostics, smoothness_diagnostics=args.smoothness_diagnostics, sampling_alpha=args.sampling_alpha, sampling_beta=args.sampling_beta,
+                              sampling_exponent=args.sampling_exponent, sampling_min_duration=args.sampling_min_duration,
+                              refine_std=args.refine_std, std_min=args.std_min, std_max=args.std_max,
+                              refine_entropy=args.refine_entropy, refine_lr=args.refine_lr)
         (args.output/'contract.json').write_text(json.dumps(contract, indent=2)+'\n')
-        (args.output/'config.json').write_text(json.dumps(dict(environment=base.cfg, ppo=cfg, rsl_rl_path=rsl_rl.__file__), indent=2, default=str)+'\n')
+        (args.output/'config.json').write_text(json.dumps(dict(environment=base.cfg, ppo=cfg, refinement=refinement_cfg, rsl_rl_path=rsl_rl.__file__), indent=2, default=str)+'\n')
         (args.output/'library.json').write_text(json.dumps(base.library.summary(), indent=2)+'\n')
         if args.mode == 'train':
             run['stage'] = 'PPO training'
             video_env = MultiPeriodicVideoEnv(base, args, wandb_module) if args.video_interval else None
-            env = StatsEnv(video_env if video_env is not None else base)
+            training_env = video_env if video_env is not None else base
+            env = RefinementStatsEnv(training_env, sampler) if diagnostics else StatsEnv(training_env)
             if args.resume:
                 validate_resume(args.resume, contract, cfg)
+                from humanoid_il.motion.refinement_checkpoint import validate_refinement_resume
+                validate_refinement_resume(args.resume, refinement_cfg, args.num_envs, args.seed)
             if args.warm_start:
                 validate_warm_start(args.warm_start, contract, cfg)
             runner = OnPolicyRunner(env, copy.deepcopy(cfg), log_dir=str(args.output), device=args.device)
             if args.resume:
                 run.update(resume_checkpoint=str(args.resume.resolve()), **resume_runner(runner, args.resume))
+                if refinement:
+                    from humanoid_il.motion.refinement_checkpoint import restore_refinement_state
+                    run.update(restore_refinement_state(runner, args.resume, sampler, refinement_cfg,
+                                                        allow_legacy=args.allow_legacy_sampler_resume))
             elif args.warm_start:
                 run.update(**warm_start_runner(runner, args.warm_start))
+            if diagnostics:
+                env.policy = runner.alg.policy
+            hook = None
+            if args.refine_exploration:
+                if args.resume:
+                    hook = install_exploration_projection(runner, args.std_min, args.std_max)
+                    run['noise_restored'] = runner.alg.policy.log_std.detach().exp().cpu().tolist()
+                    print(f"[refinement] Restored learned log-std; bounds [{args.std_min}, {args.std_max}]", flush=True)
+                else:
+                    hook, noise_reset = configure_exploration(runner, args.refine_std, args.std_min, args.std_max)
+                    run['noise_reset'] = noise_reset
+                    print(f"[refinement] Reset log-std to {args.refine_std}; bounds [{args.std_min}, {args.std_max}]", flush=True)
+            if refinement:
+                from humanoid_il.motion.refinement_checkpoint import install_refinement_checkpoint_writer
+                install_refinement_checkpoint_writer(runner, sampler, refinement_cfg)
+                run['refinement_checkpoint_schema'] = 'humanoidil_refinement_checkpoint_v1'
+            if sampler is not None:
+                run['sampling_initial'] = sampler.report()
+                # Fresh RSI episodes drawn from the restored/current distribution, not old simulator states.
+                with torch.inference_mode():
+                    base.reset()
+                print(f"[refinement] Initial sampling probabilities: {sampler.probabilities.cpu().tolist()}", flush=True)
+            run['refinement'] = refinement_cfg
             print(f'[multi-tracking] Starting iteration {runner.current_learning_iteration}; adding {args.iterations}', flush=True)
             if video_env is not None:
                 original_log = runner.log
@@ -126,12 +206,19 @@ def main():
                     original_log(locs)
                     video_env.schedule(runner, locs['it'])
                 runner.log = log_with_video
-            train_with_logging(runner, args.iterations, wandb_module, video_env=video_env)
+            try:
+                train_with_logging(runner, args.iterations, wandb_module, video_env=video_env)
+            finally:
+                if hook is not None:
+                    hook.remove()
+            if sampler is not None:
+                (args.output/'sampling_final.json').write_text(json.dumps(sampler.report(), indent=2, allow_nan=False)+'\n')
             run.update(last_iteration=runner.current_learning_iteration, requested_iterations=args.iterations)
             if video_env is not None:
                 run.update(videos_rendered=video_env.video_count, video_render_failures=video_env.render_failures)
         else:
             run['stage'] = 'balanced physical evaluation'
+            run['smoothness_diagnostics'] = args.smoothness_diagnostics
             policy = None
             if args.checkpoint:
                 validate_warm_start(args.checkpoint, contract, cfg)
