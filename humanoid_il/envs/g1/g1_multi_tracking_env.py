@@ -19,7 +19,7 @@ class G1MultiTrackingEnv(G1TrackingEnv):
     """Same 214 observations, 29 actions, physical step and reward as M3.1.
 
     Separate initializer avoids changing the validated single-clip environment.
-    Periodic video/recording and PPO CLI integration are subsequent milestones.
+    Recording uses the shared pre-reset physical snapshot hook.
     """
 
     def __init__(self, args):
@@ -135,8 +135,6 @@ class G1MultiTrackingEnv(G1TrackingEnv):
         return obs, {'observations': {'critic': obs}}
 
     def step(self, actions):
-        if self.record_env is not None:
-            raise NotImplementedError('Multi-motion recording is scheduled for M3.2.4')
         # Capture episode identity BEFORE super().step() may auto-reset done robots.
         motion_ids = self.motion_ids.clone()
         start_frames = self.start_frames.clone()
