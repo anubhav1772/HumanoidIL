@@ -92,9 +92,24 @@ At the matched 500-iteration refinement budget, uniform sampling achieves 87.89%
 
 Continued refinement reduces residual action acceleration by 61.8% and joint acceleration tracking error by 48.2% relative to Adaptive-500, without adding smoothness rewards.
 
-**Current limitations:** Some jitter, foot-placement errors and horizontal motion of loaded ankles remain. All five remaining failures occur on `run1_subject5`. The evaluation covers the training references only; unseen motions, longer trajectories and hardware deployment are not yet validated. Tracking metrics are averaged over observed transitions, so episode duration can affect the comparison.
-
 See [multi-skill data pipeline](docs/MULTISKILL.md) and [checkpoint resumption and smoothness](docs/REFINEMENT_RESUME_SMOOTHNESS.md) for diagnostics and metric definitions.
+
+### Zero-shot generalization and continuous tracking
+
+Adaptive-2000 is evaluated without fine-tuning on four unseen reference sequences and on longer, continuous motion segments.
+
+| Evaluation | References | Horizon | Completed episodes | Completion rate | Root position error (cm) ↓ |
+|---|---:|---:|---:|---:|---:|
+| Training references | 8 | 4 s | 251/256 | 98.05% | 7.72 |
+| Held-out references | 4 | 4 s | 117/128 | 91.41% | 16.40 |
+| Training subset | 3 | 10 s | 96/96 | 100% | 8.14 |
+| Held-out references | 4 | 10 s | 91/128 | 71.09% | 19.65 |
+
+Evaluation uses source-disjoint held-out sequences, reference-state initialization and 32 deterministic rollouts per reference (seed 42). The 10-second tests use longer reference windows and a different remaining-time observation schedule; the training subset excludes clips that are too short.
+
+**Current limitations:** Joint oscillations, foot sliding and global trajectory drift remain. On the unseen walking reference, only 1/32 ten-second episodes completes; the other 31 terminate on root-position error rather than root height or orientation. Tracking errors are averaged over observed transitions, so episode duration affects the comparison. Hardware deployment and live teleoperation remain unvalidated.
+
+See [generalization evaluation](docs/GENERALIZATION_EVALUATION.md) for the held-out and extended-horizon protocols, and [evaluation recording](docs/EVALUATION_RECORDING.md) for physical rollout recording and visualization.
 
 ## Human motion retargeting
 
@@ -264,7 +279,7 @@ The benchmark used the following half-open reference-frame crops in this order. 
 | `dance2_subject2` | [0, 800) | 800 |
 | `dance1_subject2` | [0, 285) | 285 |
 
-Keep generated reference arrays private. Exact checkpoint evaluation and resume require a matching motion-library contract. If regenerated references have different hashes, use `--transfer-eval` for a compatible library and report it separately. The initial held-out library is incomplete because the walking quota was unmet.
+Keep generated reference arrays private. Exact checkpoint evaluation and resume require a matching motion-library contract. If regenerated references have different hashes, use `--transfer-eval` for a compatible library and report it separately. The initial held-out library lacked an eligible walking reference; the supplemental curation workflow resolves this in the [generalization evaluation](docs/GENERALIZATION_EVALUATION.md).
 
 Inside Isaac Lab Docker, use the configured Python wrapper from the repo root (or the equivalent Isaac Lab launcher on another installation):
 
@@ -515,17 +530,18 @@ Expert demonstrations, memory-mapped training arrays and human-motion references
 | Human motion | [Retargeting](docs/MOTION_RETARGETING.md), [FK validation](docs/MOTION_PLAYBACK.md), [quality audits](docs/MOTION_QUALITY.md), [comparison recording](docs/MOTION_COMPARISON.md) |
 | Reference-conditioned RL | [Single-motion tracking](docs/MOTION_TRACKING.md), [multi-motion training](docs/MULTI_MOTION_TRAINING.md), [multi-skill pipeline](docs/MULTISKILL.md) |
 | Refinement and diagnostics | [Adaptive sampling](docs/TRACKING_REFINEMENT.md), [resume and smoothness](docs/REFINEMENT_RESUME_SMOOTHNESS.md), [video](docs/PERIODIC_TRACKING_VIDEO.md), [logging](docs/TRACKING_LOGGING.md) |
+| Generalization and evaluation recording | [Held-out and continuous tracking](docs/GENERALIZATION_EVALUATION.md), [rollout recording](docs/EVALUATION_RECORDING.md) |
 
 ## Development roadmap
 
 - [x] **M1 — Expert-policy imitation:** behaviour cloning, DAgger and closed-loop evaluation.
 - [x] **M2 — Human motion retargeting:** GMR, trajectory auditing and cross-simulator validation.
-- [ ] **M3 — Whole-body motion tracking**
+- [x] **M3 — Whole-body motion tracking**
   - [x] Single-motion and multi-skill residual PPO
   - [x] GPU motion library, independent RSI and adaptive sampling
   - [x] Bounded exploration, checkpoint resumption and smoothness diagnostics
-  - [ ] Held-out reference evaluation and longer-horizon tracking
-  - [ ] Robustness and domain randomization
+  - [x] Held-out reference evaluation and longer-horizon tracking
+  - [x] Evaluation rollout recording and failure diagnostics
 - [ ] **M4 — Human teleoperation:** pose estimation, interactive retargeting and demonstration recording.
 - [ ] **M5 — Scalable demonstration datasets:** multi-source ingestion, augmentation and export.
 - [ ] **M6 — Advanced imitation learning:** temporal policies, diffusion, flow matching and RL fine-tuning.
