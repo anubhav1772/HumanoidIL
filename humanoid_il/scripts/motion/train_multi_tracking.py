@@ -34,6 +34,9 @@ def main():
     p.add_argument('--video-random-start', action='store_true', help='Default: fixed midpoint of valid starts per motion')
     p.add_argument('--checkpoint', type=Path, help='Evaluation checkpoint, exact contract required')
     p.add_argument('--transfer-eval', action='store_true', help='Evaluate compatible weights on a changed motion library (no training)')
+    p.add_argument('--record-eval-rollouts', action='store_true', help='After evaluation, replay one successful and one failed candidate per motion where available; save pre-reset states for offline rendering')
+    p.add_argument('--evaluation-suite', type=Path, help='Validate a prepared M3.3.2 suite before evaluation')
+    p.add_argument('--allow-eval-horizon-change', action='store_true', help='Explicit longer-horizon transfer evaluation only')
     group = p.add_mutually_exclusive_group()
     group.add_argument('--warm-start', type=Path, help='Load compatible network weights only; fresh Adam and iteration 0')
     group.add_argument('--resume', type=Path, help='Same multi-motion task, restore optimizer and iteration')
@@ -60,6 +63,8 @@ def main():
         p.error('Existing manifest and nonempty W&B project required')
     if (args.mode == 'eval') != (args.checkpoint is not None):
         p.error('--checkpoint required only in eval mode')
+    if args.record_eval_rollouts and args.mode != 'eval':
+        p.error('--record-eval-rollouts requires eval mode')
     if args.transfer_eval and args.mode != 'eval':
         p.error('--transfer-eval requires eval mode')
     if args.mode != 'train' and (args.resume or args.warm_start or args.video_interval or args.logger == 'wandb'):
@@ -89,6 +94,11 @@ def main():
             args.refine_entropy, args.refine_lr)) and 0 < args.std_min <= args.refine_std <= args.std_max
             and args.refine_entropy >= 0 and args.refine_lr > 0):
         p.error('Invalid exploration refinement parameters')
+    if args.evaluation_suite and not (args.mode == 'eval' and args.transfer_eval):
+        p.error('--evaluation-suite requires --mode eval --transfer-eval')
+    if args.allow_eval_horizon_change and not args.evaluation_suite:
+        p.error('Long-horizon evaluation requires a validated evaluation suite')
+    suite = None
     # Count from manifest before creating the scene. Library later validates the complete contents.
     if args.mode != 'train':
         args.num_envs = len(json.loads(args.manifest.read_text())['motions'])*args.episodes_per_motion
@@ -103,6 +113,16 @@ def main():
     launcher = AppLauncher(args)
     run = dict(status='running', stage='imports')
     try:
+        # Suite validation imports reference.py (SciPy/OpenBLAS). Keep it after
+        # Kit startup to avoid native fork/thread-shutdown crashes during launch.
+        if args.evaluation_suite:
+            run['stage'] = 'evaluation suite validation'
+            from humanoid_il.scripts.motion.prepare_generalization import validate_suite
+            suite = validate_suite(args.evaluation_suite, args.manifest, args.checkpoint, args.episode_steps)
+            if args.allow_eval_horizon_change != (suite['evaluation_horizon'] != suite['training_horizon']):
+                raise ValueError('Explicit horizon override required only for longer-horizon suite')
+            print(f"[multi-tracking] Evaluation suite validated: {suite['suite']}", flush=True)
+            run['stage'] = 'imports'
         import torch
         from isaaclab.utils.seed import configure_seed
         vendored = Path(__file__).resolve().parents[3]/'rsl_rl'
@@ -219,9 +239,11 @@ def main():
         else:
             run['stage'] = 'balanced physical evaluation'
             run['smoothness_diagnostics'] = args.smoothness_diagnostics
+            if suite is not None:
+                run['evaluation_suite'] = suite
             policy = None
             if args.checkpoint:
-                validate_warm_start(args.checkpoint, contract, cfg)
+                validate_warm_start(args.checkpoint, contract, cfg, allow_horizon_change=args.allow_eval_horizon_change)
                 if not args.transfer_eval and json.loads((args.checkpoint.parent/'contract.json').read_text()) != contract:
                     raise ValueError('Evaluation contract mismatch; use original training manifest and settings')
                 runner = OnPolicyRunner(base, copy.deepcopy(cfg), log_dir=None, device=args.device)
@@ -229,6 +251,13 @@ def main():
                 policy = runner.get_inference_policy(device=args.device)
                 run.update(evaluated_checkpoint=str(args.checkpoint.resolve()), transfer_eval=args.transfer_eval)
             run.update(evaluate_balanced(base, policy, args.output, args.episodes_per_motion))
+            if args.record_eval_rollouts:
+                run['evaluation_physics_steps'] = base.physics_steps
+                run['stage'] = 'evaluation rollout recording'
+                from humanoid_il.motion.evaluation_recording import record_evaluation
+                recording = record_evaluation(base, policy, args.output, args.checkpoint, args.episodes_per_motion)
+                run.update(recorded_rollouts=len(recording['recordings']), replay_physics_steps=recording['replay_physics_steps'])
+                run['stage'] = 'balanced physical evaluation and rollout recording'
         run.update(status='complete', physics_steps=base.physics_steps)
         print(json.dumps(run, indent=2, allow_nan=False), flush=True)
     except BaseException as exc:

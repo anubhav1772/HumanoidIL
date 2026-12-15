@@ -23,7 +23,7 @@ def contract_for(env, obs):
                 reward_specs={k: list(v) for k, v in REWARD_SPECS.items()})
 
 
-def validate_warm_start(checkpoint, contract, cfg):
+def validate_warm_start(checkpoint, contract, cfg, *, allow_horizon_change=False):
     """Change reference distribution, never silently change observation/control semantics."""
     parent = Path(checkpoint).parent
     old = json.loads((parent/'contract.json').read_text())
@@ -32,6 +32,10 @@ def validate_warm_start(checkpoint, contract, cfg):
         raise ValueError('Unknown source tracking contract')
     for key in ('episode_steps', 'action_scale', 'physics_dt', 'decimation', 'joint_names', 'body_names',
                 'observation_dim', 'action_dim', 'reward_specs'):
+        if key == 'episode_steps' and allow_horizon_change:
+            if key not in old or not 0 < old[key] < contract[key]:
+                raise ValueError('Long-horizon evaluation requires a strictly longer horizon')
+            continue
         if key not in old or old[key] != contract[key]:
             raise ValueError(f'Warm-start contract mismatch: {key}')
     for key in ('policy', 'empirical_normalization'):
@@ -261,7 +265,9 @@ def evaluate_balanced(env, policy, output, episodes_per_motion):
         return dict(episodes=n, completed=c, failed=f, incomplete=n-c-f, completion_rate=c/n,
                     mean_steps=float(counts[mask].float().mean().item()),
                     mean_step_metrics={k: v[mask].sum().item()/denominator for k, v in sums.items()})
-    per_motion = [dict(motion_id=c['id'], name=c['name'], **summarize(ids == c['id'])) for c in env.library.clips]
+    per_motion = [dict(motion_id=c['id'], name=c['name'],
+                       unique_start_frames=int(starts[ids == c['id']].unique().numel()),
+                       **summarize(ids == c['id'])) for c in env.library.clips]
     result = dict(mode='ppo' if policy is not None else 'zero_residual_pd', **summarize(torch.ones_like(active)),
                   per_motion=per_motion, macro_completion_rate=sum(x['completion_rate'] for x in per_motion)/len(per_motion))
     episodes = [dict(env=i, motion_id=int(ids[i]), start_frame=int(starts[i]), steps=int(counts[i]),
