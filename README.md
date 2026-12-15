@@ -20,7 +20,7 @@
 
 HumanoidIL is a modular robot learning framework for the 29-DoF Unitree G1, combining expert-policy imitation, human motion retargeting and reference-conditioned reinforcement learning in Isaac Lab.
 
-[Motion tracking](#multi-skill-whole-body-motion-tracking) · [BC and DAgger](#expert-policy-imitation) · [Pretrained policies](#pretrained-policies) · [Training and evaluation](#quick-start-multi-skill-tracking) · [Roadmap](#development-roadmap)
+[Motion tracking](#multi-skill-whole-body-motion-tracking) · [Teleoperation](#webcam-based-human-teleoperation) · [BC and DAgger](#expert-policy-imitation) · [Pretrained policies](#pretrained-policies) · [Training and evaluation](#quick-start-multi-skill-tracking) · [Roadmap](#development-roadmap)
 
 ## Multi-skill whole-body motion tracking
 
@@ -410,6 +410,70 @@ To run BC-Full instead, use `checkpoints/g1/student/bc_full.pt` and a fresh outp
 ```
 
 For native video recording, use `--num_envs 1 --steps 1005 --record-video --video-steps 1000 --video-stride 2` and omit `--visualizer none`. The comparison utility also produces labeled side-by-side MP4/GIF, local HTML reports and optional W&B logging; see [comparison documentation](docs/COMPARISON.md).
+
+## Webcam-based human teleoperation
+
+<p align="center">
+  <img src="media/teleoperation/g1_teleop_dynamic.gif" alt="Webcam-based human motion reconstruction and GMR-retargeted Unitree G1" width="100%">
+  <br><sub>Dynamic human motion — reconstructed human skeleton (left) and GMR-retargeted Unitree G1 (right), synchronized in source time.</sub>
+</p>
+
+<table>
+  <tr>
+    <th>Standing pose</th>
+    <th>T-pose</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="media/teleoperation/g1_teleop_standing.gif" alt="Standing pose reconstruction and G1 retargeting" width="100%"></td>
+    <td width="50%"><img src="media/teleoperation/g1_teleop_tpose.gif" alt="T-pose reconstruction and G1 retargeting" width="100%"></td>
+  </tr>
+</table>
+
+A low-cost, markerless human motion acquisition and retargeting pipeline using a single Logitech RGB webcam, MediaPipe Pose Landmarker (Full) and General Motion Retargeting (GMR). Human movements are reconstructed as calibrated 3D skeletal trajectories and mapped to the 29-DoF Unitree G1 through differential inverse kinematics.
+
+### Method
+
+```mermaid
+flowchart LR
+    C[Logitech webcam] --> P[MediaPipe pose estimation]
+    P --> O[Operator calibration]
+    O --> S[Fixed-length skeleton]
+    S --> F[Temporal filtering]
+    F --> H[Hierarchical occlusion recovery]
+    H --> G[GMR differential IK]
+    G --> R[G1 joint references]
+    R --> M[MuJoCo playback]
+    R -. Planned .-> W[Physics-based whole-body tracking]
+```
+
+The pipeline includes:
+
+- Operator-specific calibration using standing and T-pose recordings.
+- Fixed-length skeletal reconstruction and segment orientation estimation.
+- Timestamp-aware causal temporal filtering.
+- Parent-relative arm recovery and angular rate-limited reacquisition.
+- Position-dominant GMR inverse kinematics adapted to MediaPipe skeletons.
+- Valid motion interval selection and synchronized human–robot visualization.
+
+### Initial evaluation
+
+All experiments were performed locally using a single Logitech webcam, without dedicated motion-capture equipment or GPU-based pose estimation.
+
+| Metric | Result |
+|---|---:|
+| Pose acquisition rate | ~15 Hz |
+| Standing and T-pose segment validity | 100% |
+| Dynamic frames with all segments measured | 59.78% |
+| Dynamic frame availability after temporal filtering | 61.11% |
+| Dynamic frame availability after hierarchical recovery | 64.44% |
+| Right upper-arm P95 angular speed reduction after recovery | 51.3% |
+| Retargeted dynamic motion | 290 frames across 3 clips |
+| Maximum reconstructed bone-length error | ~0 mm |
+| Robot joint-limit violation frames | 0 |
+
+**Current limitations:** Monocular pose estimation remains sensitive to self-occlusion and depth ambiguity. Absolute root translation and anatomical limb twist are not fully observable. Missing motion intervals are excluded from offline retargeting. Knee-position errors and occasional joint velocity peaks remain. The current results demonstrate offline kinematic retargeting; live teleoperation, physical balance and contact-consistent whole-body tracking remain under development.
+
+See [pose estimation](docs/TELEOPERATION_POSE.md), [operator calibration](docs/TELEOPERATION_CALIBRATION.md), [skeleton reconstruction](docs/TELEOPERATION_SKELETON.md), [temporal filtering](docs/TELEOPERATION_FILTERING.md), [occlusion recovery](docs/TELEOPERATION_ARM_RECOVERY.md) and [GMR integration](docs/TELEOPERATION_GMR.md).
 
 ## Quick start: human motion retargeting
 
